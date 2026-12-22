@@ -3530,17 +3530,77 @@
     </div>
   </div>
 
-  <!-- Transaction History Modal (Daftar Transaksi) -->
-  <div id="txModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[82vh] flex flex-col pointer-events-auto border border-neutral-100 overflow-hidden">
-      <div class="px-4 py-3 border-b border-neutral-100 flex items-center justify-between bg-primary-10 shrink-0">
-        <h3 class="font-extrabold text-sm text-neutral-900">Daftar Transaksi</h3>
-        <button id="closeTxModal" class="p-1 rounded-lg hover:bg-black/5">
-          <svg class="w-5 h-5 text-neutral-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-        </button>
+  <!-- Full-Screen Transaction History Page (sesuai tampilan toco.id) -->
+  <div id="txModal" style="z-index: 78; background:#FFFFFF;" class="hidden fixed inset-0 flex flex-col">
+    <!-- Top Header -->
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#FFFFFF;border-bottom:1px solid #F3F4F6;flex-shrink:0;">
+      <button id="closeTxModal" type="button" aria-label="Kembali" style="width:36px;height:36px;border-radius:9999px;display:flex;align-items:center;justify-content:center;color:#1F2937;background:transparent;border:none;flex-shrink:0;cursor:pointer;">
+        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+      <div id="txHeaderSearchTrigger" style="flex:1;min-width:0;height:40px;display:flex;align-items:center;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:12px;padding:0 4px 0 12px;cursor:pointer;">
+        <span style="flex:1;min-width:0;font-size:13px;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cari di Toco</span>
+        <span style="width:32px;height:32px;border-radius:9px;background:#FDE047;display:flex;align-items:center;justify-content:center;color:#111827;flex-shrink:0;">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" /></svg>
+        </span>
       </div>
-      <div id="txListContainer" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
+      <button id="txOpenCartBtn" type="button" aria-label="Keranjang" style="position:relative;width:36px;height:36px;border-radius:9999px;display:flex;align-items:center;justify-content:center;color:#1F2937;background:transparent;border:none;flex-shrink:0;cursor:pointer;">
+        <svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-1.5 7.5M17 13l1.5 7.5M9 21a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z" /></svg>
+        <span id="txCartBadge" class="hidden" style="position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:9999px;background:#1E3A8A;color:#FFFFFF;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">0</span>
+      </button>
     </div>
+
+    <!-- Sub-bar Semua Kategori -->
+    <div style="display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid #F3F4F6;background:#FFFFFF;flex-shrink:0;cursor:pointer;" id="txAllCatBtn">
+      <svg width="16" height="16" fill="none" stroke="#374151" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span style="font-size:13px;font-weight:700;color:#1F2937;">Semua Kategori</span>
+      <svg width="14" height="14" fill="none" stroke="#6B7280" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" /></svg>
+    </div>
+
+    <!-- Scrollable Body -->
+    <div style="flex:1;overflow-y:auto;background:#FFFFFF;padding-bottom:84px;position:relative;">
+      <!-- Promo Yellow Strip -->
+      <div style="margin:12px 16px 14px;padding:9px 14px;border-radius:10px;background:#FFF9DB;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:12px;font-weight:700;color:#3F3A1D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Transaksimu jadi lebih berarti di Toco!</span>
+        <div style="display:flex;align-items:center;gap:8px;color:#574B1B;flex-shrink:0;">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.2"/></svg>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        </div>
+      </div>
+
+      <!-- Menunggu Pembayaran Section -->
+      <div id="txPendingSection" class="hidden" style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:8px;padding:0 16px;margin-bottom:10px;">
+          <h3 style="font-size:15px;font-weight:800;color:#111827;margin:0;">Menunggu Pembayaran</h3>
+          <span id="txPendingCount" style="min-width:20px;height:20px;padding:0 6px;border-radius:9999px;background:#3B82F6;color:#FFFFFF;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">0</span>
+        </div>
+        <div id="txPendingRow" style="display:flex;gap:12px;overflow-x:auto;padding:0 16px 4px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;"></div>
+      </div>
+
+      <!-- Filter Chips Row -->
+      <div id="txFilterRow" style="display:flex;gap:8px;overflow-x:auto;padding:4px 16px 12px;-webkit-overflow-scrolling:touch;">
+        <button type="button" data-tx-filter="Semua" style="white-space:nowrap;padding:7px 16px;border-radius:9999px;font-size:12.5px;font-weight:700;border:1.5px solid #FACC15;background:#FFFBEB;color:#111827;cursor:pointer;flex-shrink:0;">Semua</button>
+        <button type="button" data-tx-filter="Menunggu Konfirmasi" style="white-space:nowrap;padding:7px 16px;border-radius:9999px;font-size:12.5px;font-weight:600;border:1px solid #E5E7EB;background:#FFFFFF;color:#374151;cursor:pointer;flex-shrink:0;">Menunggu Konfirmasi</button>
+        <button type="button" data-tx-filter="Diproses" style="white-space:nowrap;padding:7px 16px;border-radius:9999px;font-size:12.5px;font-weight:600;border:1px solid #E5E7EB;background:#FFFFFF;color:#374151;cursor:pointer;flex-shrink:0;">Diproses</button>
+        <button type="button" data-tx-filter="Dikirim" style="white-space:nowrap;padding:7px 16px;border-radius:9999px;font-size:12.5px;font-weight:600;border:1px solid #E5E7EB;background:#FFFFFF;color:#374151;cursor:pointer;flex-shrink:0;">Dikirim</button>
+        <button type="button" data-tx-filter="Selesai" style="white-space:nowrap;padding:7px 16px;border-radius:9999px;font-size:12.5px;font-weight:600;border:1px solid #E5E7EB;background:#FFFFFF;color:#374151;cursor:pointer;flex-shrink:0;">Selesai</button>
+        <button type="button" data-tx-filter="Dibatalkan" style="white-space:nowrap;padding:7px 16px;border-radius:9999px;font-size:12.5px;font-weight:600;border:1px solid #E5E7EB;background:#FFFFFF;color:#374151;cursor:pointer;flex-shrink:0;">Dibatalkan</button>
+      </div>
+
+      <!-- Search Transaksi Input -->
+      <div style="padding:0 16px 14px;">
+        <div style="display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border:1px solid #E5E7EB;border-radius:12px;background:#FFFFFF;">
+          <svg width="17" height="17" fill="none" stroke="#6B7280" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" /></svg>
+          <input id="txSearchInput" type="text" placeholder="Cari transaksi" style="flex:1;min-width:0;border:none;outline:none;font-size:13px;color:#111827;background:transparent;" />
+        </div>
+      </div>
+
+      <!-- Transaction History List -->
+      <div id="txListContainer" style="padding:0 16px;display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- Floating Vertical "Beri Ulasan" Tab -->
+    <button id="txReviewFloatBtn" type="button" style="position:fixed;right:0;top:52%;transform:translateY(-50%);z-index:79;background:#FDE047;color:#111827;font-size:12px;font-weight:800;padding:12px 7px;border-radius:10px 0 0 10px;border:none;box-shadow:-2px 2px 10px rgba(0,0,0,0.08);writing-mode:vertical-rl;text-orientation:mixed;letter-spacing:0.3px;cursor:pointer;">Beri Ulasan</button>
   </div>
 
   <!-- Full-Screen Chat Page (sesuai tampilan toco.id) -->
@@ -4358,30 +4418,213 @@
       }, 320);
     }
 
+    let txActiveFilter = 'Semua';
+    let txSearchQuery = '';
+
+    function txEscape(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function txFormatDeadline(tx) {
+      const ts = tx.deadlineTs || ((tx.createdAt || Date.now()) + 86400000);
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const now = new Date();
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const isTomorrow = d.getFullYear() === tomorrow.getFullYear() && d.getMonth() === tomorrow.getMonth() && d.getDate() === tomorrow.getDate();
+      const dayLabel = isTomorrow ? 'Besok' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+      return `${dayLabel}, ${hh}:${mm} WIB`;
+    }
+
+    function txBadgeStyle(status) {
+      if (status === 'Dibatalkan') return 'background:#FEE2E2;color:#DC2626;';
+      if (status === 'Menunggu Konfirmasi') return 'background:#FEF3C7;color:#B45309;';
+      if (status === 'Lunas / Dikonfirmasi' || status === 'Selesai') return 'background:#DCFCE7;color:#15803D;';
+      if (status === 'Diproses' || status === 'Dikirim') return 'background:#DBEAFE;color:#1D4ED8;';
+      return 'background:#FFEDD5;color:#C2410C;';
+    }
+
+    function txBadgeLabel(status) {
+      if (status === 'Lunas / Dikonfirmasi') return 'Diproses';
+      return status || 'Menunggu Pembayaran';
+    }
+
+    function txResolveProductMeta(tx) {
+      let prod = null;
+      if (tx.productId) prod = PRODUCTS.find(p => p.id === Number(tx.productId));
+      if (!prod && tx.summary) {
+        prod = PRODUCTS.find(p => tx.summary.toLowerCase().includes((p.title || '').toLowerCase().slice(0, 12)));
+      }
+      const img = tx.productImg || (prod && prod.images && prod.images[0]) || '';
+      const title = tx.productTitle || tx.summary || 'Pesanan Toco';
+      const qty = tx.qty || 1;
+      const unitPrice = tx.unitPrice ? formatRp(tx.unitPrice) : (tx.totalNum ? formatRp(Math.round(tx.totalNum / qty)) : tx.total);
+      const storeName = tx.storeName || (prod && prod.seller) || 'Toco Official Store';
+      const storeLoc = tx.storeLoc || (prod && prod.loc) || 'Indonesia';
+      return { img, title, qty, unitPrice, storeName, storeLoc };
+    }
+
+    function txVerifiedIcon() {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="#6366F1" style="flex-shrink:0;"><path d="M12 2l2.4 2.1 3.2-.3 1.1 3 2.9 1.5-.8 3.1.8 3.1-2.9 1.5-1.1 3-3.2-.3L12 22l-2.4-2.1-3.2.3-1.1-3-2.9-1.5.8-3.1-.8-3.1 2.9-1.5 1.1-3 3.2.3L12 2z"/><path d="M9.5 12.2l1.8 1.8 3.7-3.9" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+
+    function txThumbHtml(meta, size) {
+      if (meta.img) {
+        return `<img src="${txEscape(meta.img)}" alt="${txEscape(meta.title)}" style="width:${size}px;height:${size}px;border-radius:10px;object-fit:cover;background:#F3F4F6;flex-shrink:0;border:1px solid #F1F5F9;" />`;
+      }
+      return `<div style="width:${size}px;height:${size}px;border-radius:10px;background:#F3F4F6;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#9CA3AF;font-size:20px;border:1px solid #F1F5F9;">📦</div>`;
+    }
+
+    function txMatchesFilter(tx, filter) {
+      const s = tx.status || '';
+      if (filter === 'Semua') return true;
+      if (filter === 'Diproses') return s === 'Diproses' || s === 'Lunas / Dikonfirmasi';
+      return s === filter;
+    }
+
+    function txPayOrderById(orderId) {
+      const target = transactions.find(t => String(t.id) === String(orderId));
+      if (!target) return;
+      window._lastOrderId = target.id;
+      document.getElementById('qrisTotal').textContent = target.total || formatRp(target.totalNum || 0);
+      document.getElementById('qrisSvgBox').innerHTML = `<img src="${CUSTOM_QRIS_DATA_URL}" alt="QRIS Pembayaran" class="w-56 h-56 sm:w-64 sm:h-64 object-contain mx-auto block" />`;
+      closeAll();
+      document.getElementById('qrisPage').classList.remove('hidden');
+      startQrisTimer();
+    }
+
     function renderTransactions() {
       const box = document.getElementById('txListContainer');
+      const pendingSec = document.getElementById('txPendingSection');
+      const pendingRow = document.getElementById('txPendingRow');
+      const pendingCnt = document.getElementById('txPendingCount');
+      const cartBadge = document.getElementById('txCartBadge');
       if (!box) return;
-      if (transactions.length === 0) {
+
+      // Sync cart badge inside txModal header
+      if (cartBadge) {
+        const cnt = Object.values(state.cart || {}).reduce((a, b) => a + b, 0);
+        cartBadge.textContent = String(cnt);
+        if (cnt > 0) cartBadge.classList.remove('hidden');
+        else cartBadge.classList.add('hidden');
+      }
+
+      // Sync active chip styling
+      document.querySelectorAll('#txFilterRow [data-tx-filter]').forEach(btn => {
+        const active = btn.dataset.txFilter === txActiveFilter;
+        btn.style.border = active ? '1.5px solid #FACC15' : '1px solid #E5E7EB';
+        btn.style.background = active ? '#FFFBEB' : '#FFFFFF';
+        btn.style.fontWeight = active ? '700' : '600';
+        btn.style.color = active ? '#111827' : '#374151';
+      });
+
+      // Render "Menunggu Pembayaran" horizontal carousel
+      const unpaid = transactions.filter(tx => tx.status === 'Menunggu Pembayaran');
+      if (pendingSec && pendingRow && pendingCnt) {
+        if (unpaid.length > 0 && !txSearchQuery.trim()) {
+          pendingSec.classList.remove('hidden');
+          pendingCnt.textContent = String(unpaid.length);
+          pendingRow.innerHTML = unpaid.map(tx => {
+            const meta = txResolveProductMeta(tx);
+            return `
+              <div style="min-width:295px;max-width:315px;flex-shrink:0;scroll-snap-align:start;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:14px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #F3F4F6;">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                    <svg width="18" height="18" fill="none" stroke="#4B5563" stroke-width="1.9" viewBox="0 0 24 24" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/></svg>
+                    <div style="line-height:1.15;">
+                      <div style="font-size:10px;color:#6B7280;font-weight:500;">Bayar Sebelum</div>
+                      <div style="font-size:11px;color:#DC2626;font-weight:800;white-space:nowrap;">${txFormatDeadline(tx)}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:4px;padding-left:8px;border-left:1px solid #E5E7EB;min-width:0;">
+                    <span style="font-size:11px;font-weight:700;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:105px;">${txEscape(meta.storeName)}</span>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:7px;margin-top:10px;">
+                  ${txVerifiedIcon()}
+                  <div style="min-width:0;line-height:1.25;">
+                    <div style="font-size:12.5px;font-weight:800;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${txEscape(meta.storeName)}</div>
+                    <div style="font-size:11px;color:#6B7280;">${txEscape(meta.storeLoc)}</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+                  ${txThumbHtml(meta, 52)}
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:12.5px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${txEscape(meta.title)}</div>
+                    <div style="font-size:11.5px;color:#6B7280;margin-top:2px;">${meta.qty} Pcs x ${txEscape(meta.unitPrice)}</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;">
+                  <div>
+                    <div style="font-size:10.5px;color:#6B7280;">Total Belanja</div>
+                    <div style="font-size:14.5px;font-weight:900;color:#111827;">${txEscape(tx.total)}</div>
+                  </div>
+                  <button type="button" data-tx-pay="${txEscape(tx.id)}" style="background:#FDE047;color:#111827;font-size:12px;font-weight:800;padding:9px 16px;border-radius:10px;border:none;cursor:pointer;white-space:nowrap;">Bayar Sekarang</button>
+                </div>
+              </div>`;
+          }).join('');
+        } else {
+          pendingSec.classList.add('hidden');
+          pendingRow.innerHTML = '';
+        }
+      }
+
+      // Render main filtered list
+      const q = txSearchQuery.trim().toLowerCase();
+      const filtered = transactions.filter(tx => {
+        if (!txMatchesFilter(tx, txActiveFilter)) return false;
+        if (!q) return true;
+        const meta = txResolveProductMeta(tx);
+        return (
+          String(tx.id || '').toLowerCase().includes(q) ||
+          String(tx.summary || '').toLowerCase().includes(q) ||
+          String(meta.storeName || '').toLowerCase().includes(q) ||
+          String(tx.status || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
         box.innerHTML = `
-          <div class="text-center py-10 text-neutral-500">
-            <div class="text-4xl mb-2">🧾</div>
-            <div class="text-sm font-bold text-neutral-700">Belum ada transaksi</div>
-            <p class="text-xs mt-1">Produk yang kamu checkout akan muncul di sini.</p>
+          <div style="text-align:center;padding:42px 20px;color:#6B7280;">
+            <div style="font-size:40px;margin-bottom:8px;">🧾</div>
+            <div style="font-size:14px;font-weight:800;color:#1F2937;">Belum ada transaksi</div>
+            <p style="font-size:12px;margin-top:4px;color:#6B7280;">${q ? 'Coba kata kunci lain untuk mencari transaksi.' : 'Produk yang kamu checkout akan muncul di sini.'}</p>
           </div>`;
         return;
       }
-      box.innerHTML = transactions.map(tx => `
-        <div class="border border-neutral-200 rounded-xl p-3 space-y-2">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-neutral-500">#${tx.id} • ${tx.date}</span>
-            <span class="${tx.status === 'Lunas / Dikonfirmasi' ? 'bg-emerald-50 text-emerald-700' : tx.status === 'Dibatalkan' ? 'bg-rose-50 text-rose-600' : tx.status === 'Menunggu Konfirmasi' ? 'bg-blue-50 text-[#0B378E]' : 'bg-amber-50 text-amber-800'} font-bold px-2 py-0.5 rounded-full">${tx.status}</span>
-          </div>
-          <div class="text-xs font-semibold text-neutral-800">${tx.summary}</div>
-          <div class="flex items-center justify-between pt-2 border-t border-neutral-100 text-xs">
-            <span class="text-neutral-500">Total Bayar</span>
-            <span class="font-black text-[#DC2626]">${tx.total}</span>
-          </div>
-        </div>`).join('');
+
+      box.innerHTML = filtered.map(tx => {
+        const meta = txResolveProductMeta(tx);
+        const isUnpaid = tx.status === 'Menunggu Pembayaran';
+        return `
+          <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:14px;padding:13px 14px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid #F3F4F6;">
+              <div style="display:flex;align-items:flex-start;gap:7px;min-width:0;flex:1;">
+                ${txVerifiedIcon()}
+                <div style="min-width:0;line-height:1.25;">
+                  <div style="font-size:13px;font-weight:800;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${txEscape(meta.storeName)}</div>
+                  <div style="font-size:11px;color:#6B7280;">${txEscape(meta.storeLoc)}</div>
+                </div>
+              </div>
+              <span style="${txBadgeStyle(tx.status)}font-size:11px;font-weight:800;padding:4px 10px;border-radius:8px;white-space:nowrap;flex-shrink:0;">${txEscape(txBadgeLabel(tx.status))}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 0;">
+              ${txThumbHtml(meta, 56)}
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:13px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${txEscape(meta.title)}</div>
+                <div style="font-size:11.5px;color:#6B7280;margin-top:3px;">${meta.qty} Pcs x ${txEscape(meta.unitPrice)}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid #F3F4F6;">
+              <div>
+                <div style="font-size:10.5px;color:#6B7280;">Total Belanja</div>
+                <div style="font-size:14.5px;font-weight:900;color:#111827;">${txEscape(tx.total)}</div>
+              </div>
+              ${isUnpaid ? `<button type="button" data-tx-pay="${txEscape(tx.id)}" style="background:#FDE047;color:#111827;font-size:12px;font-weight:800;padding:8px 14px;border-radius:10px;border:none;cursor:pointer;white-space:nowrap;">Bayar Sekarang</button>` : `<span style="font-size:11px;color:#9CA3AF;font-weight:600;">#${txEscape(tx.id)}</span>`}
+            </div>
+          </div>`;
+      }).join('');
     }
 
     function renderPdpMiniCard(item) {
@@ -4639,6 +4882,50 @@
     const pdpChatBtn = document.getElementById('pdpChatBtn');
     if (pdpChatBtn) pdpChatBtn.addEventListener('click', () => showToast('Chat penjual segera hadir'));
     document.getElementById('closeTxModal').addEventListener('click', closeAll);
+    const txFilterRowEl = document.getElementById('txFilterRow');
+    if (txFilterRowEl) {
+      txFilterRowEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tx-filter]');
+        if (!b) return;
+        txActiveFilter = b.dataset.txFilter;
+        renderTransactions();
+      });
+    }
+    const txSearchEl = document.getElementById('txSearchInput');
+    if (txSearchEl) {
+      txSearchEl.addEventListener('input', (e) => {
+        txSearchQuery = e.target.value || '';
+        renderTransactions();
+      });
+    }
+    document.getElementById('txModal').addEventListener('click', (e) => {
+      const payBtn = e.target.closest('[data-tx-pay]');
+      if (payBtn) txPayOrderById(payBtn.dataset.txPay);
+    });
+    const txOpenCartEl = document.getElementById('txOpenCartBtn');
+    if (txOpenCartEl) {
+      txOpenCartEl.addEventListener('click', () => {
+        closeAll();
+        const cartBtn = document.getElementById('cartBtn');
+        if (cartBtn) cartBtn.click();
+      });
+    }
+    const txHdrSearchEl = document.getElementById('txHeaderSearchTrigger');
+    if (txHdrSearchEl) {
+      txHdrSearchEl.addEventListener('click', () => {
+        closeAll();
+        const mainSearch = document.getElementById('searchInput');
+        if (mainSearch) { mainSearch.focus(); mainSearch.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      });
+    }
+    const txAllCatEl = document.getElementById('txAllCatBtn');
+    if (txAllCatEl) txAllCatEl.addEventListener('click', closeAll);
+    const txReviewBtnEl = document.getElementById('txReviewFloatBtn');
+    if (txReviewBtnEl) {
+      txReviewBtnEl.addEventListener('click', () => {
+        openEl('reviewModal', true);
+      });
+    }
     document.getElementById('closeChatModal').addEventListener('click', closeAll);
     document.getElementById('pmFavBtn').addEventListener('click', () => {
       if (!activeProductId) return;
@@ -4715,7 +5002,7 @@
           e.stopImmediatePropagation();
           closeAll();
           renderTransactions();
-          openEl('txModal', true);
+          openEl('txModal', false);
           return;
         }
         if (lbl === 'Chat') {
@@ -5094,16 +5381,26 @@
       const summary = first ? `${first.title}${entries.length > 1 ? ` + ${entries.length - 1} produk lain` : ''}` : 'Pesanan Toco';
       const totalStr = formatRp(currentGrandTotal);
       const uInfo = (typeof window.tocoGetCurrentUser === 'function') ? window.tocoGetCurrentUser() : null;
+      const firstQty = entries.length ? Number(entries[0][1] || 1) : 1;
+      const nowTs = Date.now();
       const newOrder = {
         id: 'TC' + Math.floor(100000 + Math.random() * 900000),
-        date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+        date: new Date(nowTs).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
         summary,
+        productId: first ? first.id : '',
+        productTitle: first ? first.title : summary,
+        productImg: (first && first.images && first.images[0]) ? first.images[0] : '',
+        qty: firstQty,
+        unitPrice: first ? first.price : currentGrandTotal,
+        storeName: (first && first.seller) ? first.seller : 'Toco Official Store',
+        storeLoc: (first && first.loc) ? first.loc : 'Indonesia',
         total: totalStr,
         totalNum: currentGrandTotal,
         buyerName: uInfo ? uInfo.name : 'Pembeli',
         buyerUid: uInfo ? uInfo.uid : '',
         status: 'Menunggu Pembayaran',
-        createdAt: Date.now()
+        createdAt: nowTs,
+        deadlineTs: nowTs + 86400000
       };
       transactions.unshift(newOrder);
       window._lastOrderId = newOrder.id;
@@ -5136,7 +5433,7 @@
       }
       document.getElementById('qrisPage').classList.add('hidden');
       renderTransactions();
-      openEl('txModal', true);
+      openEl('txModal', false);
     });
 
 
