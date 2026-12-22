@@ -4,6 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Toco: Jual Beli Online Bebas Biaya Admin</title>
+  <meta name="description" content="Jual beli online mudah, aman, dan bebas biaya admin di Toco." />
+  <link rel="icon" type="image/png" href="https://tocoweb.id/toco-logo.png" />
+  <link rel="apple-touch-icon" href="https://tocoweb.id/toco-logo.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Toco" />
+  <meta property="og:title" content="Toco: Jual Beli Online Bebas Biaya Admin" />
+  <meta property="og:description" content="Jual beli online mudah, aman, dan bebas biaya admin di Toco." />
+  <meta property="og:url" content="https://tocoweb.id/" />
+  <meta property="og:image" content="https://tocoweb.id/toco-logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Toco: Jual Beli Online Bebas Biaya Admin" />
+  <meta name="twitter:description" content="Jual beli online mudah, aman, dan bebas biaya admin di Toco." />
+  <meta name="twitter:image" content="https://tocoweb.id/toco-logo.png" />
   
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2567,6 +2580,7 @@
   <!-- Firebase Authentication SDK (Google Sign-In) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="bg-white min-h-screen flex flex-col">
 
@@ -3743,7 +3757,7 @@
   </div>
 
   <!-- Payment Confirmation Bottom Sheet (sesuai video pembayaran toco.id) -->
-  <div id="paySheet" class="hidden fixed inset-x-0 bottom-0 z-[55] bg-white rounded-t-3xl shadow-2xl border-t border-neutral-100 max-w-xl mx-auto p-5 space-y-4">
+  <div id="paySheet" style="z-index: 65;" class="hidden fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-neutral-100 max-w-xl mx-auto p-5 space-y-4">
     <div class="relative flex items-center justify-center">
       <h3 class="text-[16px] font-extrabold text-[#111111]">Pembayaran</h3>
       <button id="closePaySheet" type="button" aria-label="Tutup" class="absolute right-0 p-1 rounded-full hover:bg-neutral-100 text-neutral-500">
@@ -3786,7 +3800,7 @@
   </div>
 
   <!-- QRIS Payment Page (sesuai video toco.id) -->
-  <div id="qrisPage" class="hidden fixed inset-0 z-[56] bg-white flex flex-col">
+  <div id="qrisPage" style="z-index: 70;" class="hidden fixed inset-0 bg-white flex flex-col">
     <div class="border-b border-neutral-100 px-4 h-14 flex items-center justify-between shrink-0 bg-white">
       <button id="closeQrisPageBtn" type="button" class="flex items-center gap-2 text-[#111111] font-extrabold text-sm">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
@@ -4192,7 +4206,8 @@
       if (emptyEl) emptyEl.classList.add('hidden');
       if (filledEl) filledEl.classList.remove('hidden');
       box.innerHTML = entries.map(([id, q]) => {
-        const p = PRODUCTS.find(x => x.id === Number(id));
+        const p = PRODUCTS.find(x => String(x.id) === String(id));
+        if (!p) return '';
         return `
           <div class="flex gap-3 p-2.5 border border-neutral-200 rounded-xl">
             <div class="w-16 h-16 rounded-lg flex items-center justify-center text-3xl shrink-0 overflow-hidden" style="background:${p.tint}">${p.images && p.images.length ? `<img src="${p.images[0]}" alt="${p.title}" class="w-full h-full object-cover" />` : p.emoji}</div>
@@ -5324,8 +5339,12 @@
   </script>
   <script>
   (() => {
-    const pageUrl = () => location.href.split('#')[0];
-    const shareLink = id => `${pageUrl()}#produk-${id}`;
+    const shareLink = id => {
+      const origin = location.hostname === 'tocoweb.id' || location.hostname === 'www.tocoweb.id'
+        ? 'https://tocoweb.id'
+        : location.origin;
+      return `${origin}/p/${encodeURIComponent(id)}`;
+    };
 
     // Tombol Bagikan di detail produk
     const baseOpen = openProductModal;
@@ -5340,11 +5359,11 @@
 
     document.addEventListener('click', async e => {
       if (!e.target.closest('#shareBtn')) return;
-      const p = PRODUCTS.find(x => x.id === Number(activeProductId));
+      const p = PRODUCTS.find(x => String(x.id) === String(activeProductId));
       if (!p) return;
       const url = shareLink(p.id);
       if (navigator.share) {
-        try { await navigator.share({ title: p.title, text: `${p.title} - ${formatRp(p.price)}`, url }); return; }
+        try { await navigator.share({ title: `${p.title} — ${formatRp(p.price)}`, text: `${p.title} — ${formatRp(p.price)} di Toco`, url }); return; }
         catch (err) { if (err.name === 'AbortError') return; }
       }
       try {
@@ -5355,9 +5374,21 @@
       }
     });
 
-    // Buka produk langsung dari link, misalnya #produk-13
-    const m = location.hash.match(/^#produk-(\d+)$/);
-    if (m && PRODUCTS.some(p => p.id === Number(m[1]))) openProductModal(m[1]);
+    // Buka produk langsung dari link ?produk=<id> atau #produk-<id>
+    window.tocoTryOpenProductFromUrl = () => {
+      if (window._tocoDeepLinkOpened) return;
+      const params = new URLSearchParams(location.search);
+      const qId = params.get('produk');
+      const m = location.hash.match(/^#produk-([a-zA-Z0-9_-]+)$/);
+      const targetId = qId || (m ? m[1] : null);
+      if (!targetId) return;
+      const found = PRODUCTS.find(p => String(p.id) === String(targetId));
+      if (found) {
+        window._tocoDeepLinkOpened = true;
+        openProductModal(found.id);
+      }
+    };
+    window.tocoTryOpenProductFromUrl();
   })();
   </script>
   <!-- Full-Screen Login Page (sesuai video toco.id) -->
@@ -5615,7 +5646,7 @@
       <!-- Info penyimpanan -->
       <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start justify-between gap-3">
         <div class="text-[11.5px] text-amber-900 leading-relaxed">
-          <span class="font-bold">Info penyimpanan:</span> Produk yang ditambahkan di sini tersimpan di browser perangkat ini (<code class="text-[10.5px] bg-amber-100 px-1 rounded">localStorage</code>). Untuk menyinkronkan ke semua pengunjung <b>tocoweb.id</b>, sambungkan ke <b>Cloud Firestore</b> atau salin JSON produk.
+          <span class="font-bold">Status Sinkronisasi:</span> <span id="adminSyncStatus">Mengecek koneksi Cloud Firestore...</span>
         </div>
         <button id="adminCopyJsonBtn" type="button" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition">
           Salin JSON
@@ -5714,8 +5745,21 @@
   <script>
     (function initTocoAdminPanel() {
       // Panel Admin terkunci penuh: hanya muncul & bisa dibuka jika email cocok dengan window.TOCO_ADMIN_EMAILS.
+      // Isi cloudName & uploadPreset Cloudinary (gratis, tanpa kartu kredit) agar foto otomatis jadi URL https://
+      // yang terbaca bot preview WhatsApp/Telegram.
+      window.TOCO_CLOUDINARY = { cloudName: '', uploadPreset: '' };
       const STORAGE_CUSTOM_KEY = 'toco_custom_products_v1';
       const STORAGE_DELETED_KEY = 'toco_deleted_product_ids_v1';
+      const syncStatusEl = document.getElementById('adminSyncStatus');
+      let fbDb = null;
+      let firestoreReady = false;
+      let firestoreProducts = [];
+      try {
+        if (typeof firebase !== 'undefined' && firebase.apps.length && firebase.firestore) {
+          fbDb = firebase.firestore();
+        }
+      } catch (e) { fbDb = null; }
+      function updateSyncStatus(text) { if (syncStatusEl) syncStatusEl.textContent = text; }
 
       const defaultProducts = (typeof PRODUCTS !== 'undefined' ? PRODUCTS : []).map(p => ({ ...p, images: Array.isArray(p.images) ? [...p.images] : [] }));
       let draftImages = [];
@@ -5763,16 +5807,58 @@
       function syncProductsFromStorage() {
         if (typeof PRODUCTS === 'undefined') return;
         const custom = loadJson(STORAGE_CUSTOM_KEY, []);
-        const deletedIds = new Set(loadJson(STORAGE_DELETED_KEY, []));
-        const merged = [
-          ...custom.filter(p => !deletedIds.has(p.id)),
-          ...defaultProducts.filter(p => !deletedIds.has(p.id))
-        ];
+        const deletedIds = new Set(loadJson(STORAGE_DELETED_KEY, []).map(String));
+        const seen = new Set();
+        const merged = [];
+        for (const src of [firestoreProducts, custom, defaultProducts]) {
+          for (const p of src) {
+            const key = String(p.id);
+            if (deletedIds.has(key) || seen.has(key)) continue;
+            seen.add(key);
+            merged.push(p);
+          }
+        }
         PRODUCTS.length = 0;
         merged.forEach(p => PRODUCTS.push(p));
         if (typeof renderProducts === 'function') renderProducts();
         if (typeof renderCart === 'function') renderCart();
         renderAdminList();
+        if (typeof window.tocoTryOpenProductFromUrl === 'function') window.tocoTryOpenProductFromUrl();
+      }
+
+      async function loadFirestoreProducts() {
+        if (!fbDb) {
+          updateSyncStatus('Mode lokal (localStorage). Aktifkan Cloud Firestore di Firebase Console.');
+          return;
+        }
+        try {
+          const snap = await fbDb.collection('products').orderBy('createdAt', 'desc').get();
+          firestoreReady = true;
+          firestoreProducts = snap.docs.map(doc => {
+            const d = doc.data() || {};
+            return { ...d, id: isNaN(Number(doc.id)) ? doc.id : Number(doc.id) };
+          });
+          const cldOk = Boolean(window.TOCO_CLOUDINARY.cloudName && window.TOCO_CLOUDINARY.uploadPreset);
+          updateSyncStatus(cldOk
+            ? 'Terhubung ke Cloud Firestore + Cloudinary (preview WhatsApp aktif).'
+            : 'Terhubung ke Cloud Firestore. Isi TOCO_CLOUDINARY agar foto produk tampil di preview WhatsApp.');
+          syncProductsFromStorage();
+        } catch (err) {
+          firestoreReady = false;
+          updateSyncStatus('Cloud Firestore belum aktif/diizinkan — sementara memakai penyimpanan lokal (localStorage).');
+        }
+      }
+
+      async function uploadToCloudinaryIfConfigured(file) {
+        const cfg = window.TOCO_CLOUDINARY || {};
+        if (!cfg.cloudName || !cfg.uploadPreset) return null;
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('upload_preset', cfg.uploadPreset);
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`, { method: 'POST', body: fd });
+        if (!res.ok) throw new Error('Upload Cloudinary gagal');
+        const data = await res.json();
+        return data.secure_url || null;
       }
 
       function updateDiscountHint() {
@@ -5898,10 +5984,20 @@
         if (!files.length) return;
         for (const f of files) {
           try {
-            const dataUrl = await compressImageFile(f);
-            draftImages.push(dataUrl);
+            const remoteUrl = await uploadToCloudinaryIfConfigured(f);
+            if (remoteUrl) {
+              draftImages.push(remoteUrl);
+            } else {
+              const dataUrl = await compressImageFile(f);
+              draftImages.push(dataUrl);
+            }
           } catch (err) {
-            notify('Gagal membaca foto: ' + f.name);
+            try {
+              const dataUrl = await compressImageFile(f);
+              draftImages.push(dataUrl);
+            } catch (e2) {
+              notify('Gagal membaca foto: ' + f.name);
+            }
           }
         }
         renderPhotoPreview();
@@ -5953,9 +6049,18 @@
           tint: '#f8fafc',
           images: [...draftImages]
         };
+        if (fbDb && firestoreReady) {
+          fbDb.collection('products').doc(String(newProduct.id)).set({
+            ...newProduct,
+            createdAt: Date.now()
+          }).then(() => {
+            firestoreProducts.unshift(newProduct);
+            syncProductsFromStorage();
+          }).catch(() => {});
+        }
         const custom = loadJson(STORAGE_CUSTOM_KEY, []);
         custom.unshift(newProduct);
-        if (!saveJson(STORAGE_CUSTOM_KEY, custom)) return;
+        saveJson(STORAGE_CUSTOM_KEY, custom);
 
         draftImages = [];
         renderPhotoPreview();
@@ -5976,8 +6081,12 @@
         const prod = (typeof PRODUCTS !== 'undefined') ? PRODUCTS.find(x => x.id === id) : null;
         if (!confirm(`Hapus produk "${prod ? prod.title : id}"?`)) return;
 
+        if (fbDb && firestoreReady) {
+          fbDb.collection('products').doc(String(id)).delete().catch(() => {});
+          firestoreProducts = firestoreProducts.filter(p => String(p.id) !== String(id));
+        }
         const custom = loadJson(STORAGE_CUSTOM_KEY, []);
-        const newCustom = custom.filter(p => p.id !== id);
+        const newCustom = custom.filter(p => String(p.id) !== String(id));
         if (newCustom.length !== custom.length) {
           saveJson(STORAGE_CUSTOM_KEY, newCustom);
         } else {
@@ -6006,6 +6115,7 @@
       });
 
       syncProductsFromStorage();
+      loadFirestoreProducts();
     })();
   </script>
 
