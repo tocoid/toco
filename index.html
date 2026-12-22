@@ -4609,16 +4609,33 @@
     });
     document.getElementById('pmAddCartBtn').addEventListener('click', () => {
       if (!activeProductId) return;
-      state.cart[activeProductId] = (state.cart[activeProductId] || 0) + pmQty;
-      renderCart();
-      closeAll();
-      showToast(`${pmQty} produk ditambahkan ke keranjang 🛒`);
+      const pid = activeProductId;
+      const qty = pmQty;
+      const doAdd = () => {
+        state.cart[pid] = (state.cart[pid] || 0) + qty;
+        renderCart();
+        showToast(`${qty} produk ditambahkan ke keranjang 🛒`);
+      };
+      if (typeof window.requireLogin === 'function') {
+        window.requireLogin(doAdd, 'Silakan masuk akun terlebih dahulu untuk menambahkan ke keranjang');
+      } else {
+        doAdd();
+      }
     });
     document.getElementById('pmBuyNowBtn').addEventListener('click', () => {
       if (!activeProductId) return;
-      state.cart[activeProductId] = (state.cart[activeProductId] || 0) + pmQty;
-      renderCart();
-      openCheckoutFlow();
+      const pid = activeProductId;
+      const qty = pmQty;
+      const doBuy = () => {
+        state.cart[pid] = (state.cart[pid] || 0) + qty;
+        renderCart();
+        openCheckoutFlow();
+      };
+      if (typeof window.requireLogin === 'function') {
+        window.requireLogin(doBuy, 'Silakan masuk akun terlebih dahulu untuk membeli');
+      } else {
+        doBuy();
+      }
     });
 
     document.getElementById('cartVoucherSelect').addEventListener('change', (e) => {
@@ -4706,6 +4723,9 @@
     }
 
     function openCheckoutFlow() {
+      if (typeof window.requireLogin === 'function' && !window.tocoIsLoggedIn()) {
+        return window.requireLogin(() => openCheckoutFlow(), 'Silakan masuk akun terlebih dahulu untuk checkout');
+      }
       const entries = Object.entries(state.cart).filter(([, q]) => q > 0);
       if (entries.length === 0) return showToast('Keranjang masih kosong');
       const list = document.getElementById('checkoutItemsList');
@@ -5425,6 +5445,18 @@
 
       let currentUser = null;
       let fbAuth = null;
+      let pendingAuthAction = null;
+      window.tocoIsLoggedIn = () => !!currentUser;
+      window.requireLogin = (onSuccess, msg) => {
+        if (currentUser) {
+          if (typeof onSuccess === 'function') onSuccess();
+          return true;
+        }
+        pendingAuthAction = typeof onSuccess === 'function' ? onSuccess : null;
+        if (typeof showToast === 'function') showToast(msg || 'Silakan masuk akun terlebih dahulu untuk membeli');
+        openLoginPage();
+        return false;
+      };
       function notify(msg) { if (typeof showToast === 'function') showToast(msg); }
       function openLoginPage() {
         if (typeof closeAll === 'function') closeAll();
@@ -5434,7 +5466,7 @@
         if (loginPage) loginPage.classList.add('hidden');
       }
 
-      if (closeLoginBtn) closeLoginBtn.addEventListener('click', closeLoginPage);
+      if (closeLoginBtn) closeLoginBtn.addEventListener('click', () => { pendingAuthAction = null; closeLoginPage(); });
       if (drawerAuthBtn) drawerAuthBtn.addEventListener('click', async () => {
         if (currentUser && fbAuth) {
           await fbAuth.signOut();
@@ -5485,6 +5517,12 @@
       fbAuth.onAuthStateChanged((user) => {
         currentUser = user;
         if (user) {
+          if (pendingAuthAction) {
+            const act = pendingAuthAction;
+            pendingAuthAction = null;
+            closeLoginPage();
+            setTimeout(() => { try { act(); } catch (e) {} }, 150);
+          }
           if (userCard) userCard.classList.remove('hidden');
           const nBtn = document.getElementById('notifBtn');
           if (nBtn) nBtn.classList.remove('hidden');
