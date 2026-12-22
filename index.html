@@ -3637,14 +3637,14 @@
         <button id="backToChatListBtn" type="button" aria-label="Kembali ke daftar chat" class="w-9 h-9 rounded-full hover:bg-neutral-100 flex items-center justify-center text-[#2F3338] shrink-0 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <span class="w-9 h-9 rounded-full bg-primary-60 text-[#111111] font-black text-xs flex items-center justify-center shrink-0">M</span>
+        <span id="chatThreadAvatar" class="w-9 h-9 rounded-full bg-primary-60 text-[#111111] font-black text-xs flex items-center justify-center shrink-0">M</span>
         <div class="min-w-0">
           <div id="chatThreadTitle" class="font-extrabold text-[14px] text-[#111111] leading-tight truncate">Minco — Admin Toco</div>
-          <div class="text-[11px] font-semibold text-emerald-600 mt-0.5">● Online • Siap membantu</div>
+          <div id="chatThreadSub" class="text-[11px] font-semibold text-emerald-600 mt-0.5">● Online • Siap membantu</div>
         </div>
       </div>
       <div id="chatMessages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-[#F8FAFC] text-[13px]"></div>
-      <div class="px-3 py-2 bg-white border-t border-neutral-100 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+      <div id="chatQuickReplies" class="px-3 py-2 bg-white border-t border-neutral-100 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
         <button data-chat-quick="Cara klaim gratis ongkir?" class="shrink-0 text-[11px] font-semibold bg-primary-10 text-primary-80 px-2.5 py-1 rounded-full hover:bg-primary-20">Gratis Ongkir</button>
         <button data-chat-quick="Apakah ada biaya admin?" class="shrink-0 text-[11px] font-semibold bg-primary-10 text-primary-80 px-2.5 py-1 rounded-full hover:bg-primary-20">Biaya Admin</button>
         <button data-chat-quick="Cek status pesananku" class="shrink-0 text-[11px] font-semibold bg-primary-10 text-primary-80 px-2.5 py-1 rounded-full hover:bg-primary-20">Status Pesanan</button>
@@ -4381,9 +4381,16 @@
       if (savedTx) transactions = JSON.parse(savedTx);
     } catch (e) {}
 
-    let chatHistory = [
-      { from: 'bot', text: 'Halo! Saya Minco dari Toco 👋 Ada yang bisa saya bantu hari ini?' }
-    ];
+    let chatHistory = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('toco_minco_history') || 'null');
+        if (Array.isArray(saved) && saved.length > 0) return saved;
+      } catch (e) {}
+      return [{ from: 'bot', text: 'Halo! Saya Minco dari Toco 👋 Ada yang bisa saya bantu hari ini?', ts: Date.now() }];
+    })();
+    function saveMincoHistory() {
+      try { localStorage.setItem('toco_minco_history', JSON.stringify(chatHistory.slice(-150))); } catch (e) {}
+    }
 
     function renderChat() {
       const box = document.getElementById('chatMessages');
@@ -4391,7 +4398,7 @@
       box.innerHTML = chatHistory.map(m => `
         <div class="flex ${m.from === 'user' ? 'justify-end' : 'justify-start'}">
           <div class="max-w-[82%] px-3 py-2 rounded-2xl leading-relaxed ${m.from === 'user' ? 'bg-secondary-60 text-white rounded-br-sm' : 'bg-white border border-neutral-200 text-neutral-800 rounded-bl-sm'}">
-            ${m.text}
+            ${String(m.text || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
           </div>
         </div>`).join('');
       box.scrollTop = box.scrollHeight;
@@ -4400,8 +4407,14 @@
     function sendChatMsg(text) {
       const clean = text.trim();
       if (!clean) return;
-      chatHistory.push({ from: 'user', text: clean });
+      if (window._activeChatMode === 'dm' && typeof window.tocoSendDmMsg === 'function') {
+        window.tocoSendDmMsg(clean);
+        return;
+      }
+      chatHistory.push({ from: 'user', text: clean, ts: Date.now() });
+      saveMincoHistory();
       renderChat();
+      if (typeof window.tocoRenderChatList === 'function') window.tocoRenderChatList();
       if (typeof window.tocoSendMincoToCloud === 'function') window.tocoSendMincoToCloud(clean);
       const lower = clean.toLowerCase();
       let reply = 'Terima kasih sudah menghubungi Minco! Pesanmu sudah kami terima.';
@@ -4413,8 +4426,10 @@
           : 'Saat ini belum ada transaksi aktif. Yuk checkout produk pilihanmu dulu!';
       }
       setTimeout(() => {
-        chatHistory.push({ from: 'bot', text: reply });
-        renderChat();
+        chatHistory.push({ from: 'bot', text: reply, ts: Date.now() });
+        saveMincoHistory();
+        if (window._activeChatMode !== 'dm') renderChat();
+        if (typeof window.tocoRenderChatList === 'function') window.tocoRenderChatList();
       }, 320);
     }
 
@@ -5014,6 +5029,7 @@
           if (threadV) threadV.classList.add('hidden');
           const sInp = document.getElementById('chatSearchInput');
           if (sInp) sInp.value = '';
+          if (typeof window.tocoOpenChatInbox === 'function') window.tocoOpenChatInbox();
           openEl('chatModal', false);
           document.body.style.overflow = 'hidden';
           return;
@@ -5021,11 +5037,15 @@
         if (lbl === 'Hubungi Minco') {
           e.stopImmediatePropagation();
           closeAll();
-          const listV = document.getElementById('chatListView');
-          const threadV = document.getElementById('chatThreadView');
-          if (listV) listV.classList.add('hidden');
-          if (threadV) threadV.classList.remove('hidden');
-          renderChat();
+          if (typeof window.tocoOpenMincoThread === 'function') {
+            window.tocoOpenMincoThread();
+          } else {
+            const listV = document.getElementById('chatListView');
+            const threadV = document.getElementById('chatThreadView');
+            if (listV) listV.classList.add('hidden');
+            if (threadV) threadV.classList.remove('hidden');
+            renderChat();
+          }
           openEl('chatModal', false);
           document.body.style.overflow = 'hidden';
           return;
@@ -6622,57 +6642,417 @@
       const listV = document.getElementById('chatListView');
       const threadV = document.getElementById('chatThreadView');
       const closeBtn = document.getElementById('closeChatModal');
+      const emptyEl = document.getElementById('chatEmptyState');
+      const listEl = document.getElementById('chatThreadList');
+      const titleEl = document.getElementById('chatThreadTitle');
+      const avatarEl = document.getElementById('chatThreadAvatar');
+      const subEl = document.getElementById('chatThreadSub');
+      const quickEl = document.getElementById('chatQuickReplies');
+      const msgBox = document.getElementById('chatMessages');
+
+      window._activeChatMode = 'minco'; // 'minco' | 'dm'
+      let activeDmRoomId = null;
+      let activeDmPeer = null;
+      let dmUnsub = null;
+      let directoryUsers = [];
+      let dmThreads = (() => {
+        try { return JSON.parse(localStorage.getItem('toco_dm_threads') || '{}') || {}; } catch (e) { return {}; }
+      })();
+
+      function saveDmThreads() {
+        try { localStorage.setItem('toco_dm_threads', JSON.stringify(dmThreads)); } catch (e) {}
+      }
+
+      function getDb() {
+        try {
+          if (typeof firebase !== 'undefined' && firebase.apps.length && firebase.firestore) return firebase.firestore();
+        } catch (e) {}
+        return null;
+      }
+
+      function getMe() {
+        const u = (typeof window.tocoGetCurrentUser === 'function') ? window.tocoGetCurrentUser() : null;
+        if (u && u.uid) return { uid: u.uid, name: u.name || 'Pengguna Toco' };
+        let gid = '';
+        try {
+          gid = localStorage.getItem('toco_guest_chat_id') || '';
+          if (!gid) {
+            gid = 'guest_' + Math.floor(100000 + Math.random() * 900000);
+            localStorage.setItem('toco_guest_chat_id', gid);
+          }
+        } catch (e) { gid = 'guest_local'; }
+        return { uid: gid, name: 'Pengunjung' };
+      }
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function fmtTime(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        const now = new Date();
+        if (d.toDateString() === now.toDateString()) {
+          return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        }
+        return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+      }
+
+      function makeRoomId(uidA, uidB) {
+        return 'dm_' + [String(uidA), String(uidB)].sort().join('__');
+      }
+
+      async function registerMeInDirectory() {
+        const db = getDb();
+        const me = getMe();
+        if (!db || !me.uid || String(me.uid).startsWith('guest_')) return;
+        try {
+          await db.collection('users').doc(me.uid).set({
+            uid: me.uid,
+            name: me.name,
+            initial: (me.name || 'P').charAt(0).toUpperCase(),
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (e) {}
+      }
+
+      async function loadDirectoryUsers() {
+        const db = getDb();
+        const me = getMe();
+        const merged = new Map();
+
+        if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) {
+          PRODUCTS.forEach(p => {
+            if (p.seller) {
+              const sid = 'seller_' + p.seller.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+              merged.set(sid, { uid: sid, name: p.seller, initial: p.seller.charAt(0).toUpperCase(), tag: 'Penjual' });
+            }
+          });
+        }
+
+        if (db) {
+          try {
+            const snap = await db.collection('users').orderBy('updatedAt', 'desc').limit(50).get();
+            snap.docs.forEach(doc => {
+              const d = doc.data();
+              if (d && d.uid && d.uid !== me.uid) {
+                merged.set(d.uid, {
+                  uid: d.uid,
+                  name: d.name || 'Pengguna Toco',
+                  initial: (d.initial || (d.name || 'P').charAt(0)).toUpperCase(),
+                  tag: 'Pengguna Toco'
+                });
+              }
+            });
+          } catch (e) {}
+        }
+        directoryUsers = Array.from(merged.values());
+      }
+
+      async function syncMyCloudDmRooms() {
+        const db = getDb();
+        const me = getMe();
+        if (!db || !me.uid) return;
+        try {
+          const snap = await db.collection('chats').where('participants', 'array-contains', me.uid).get();
+          let changed = false;
+          snap.docs.forEach(doc => {
+            const d = doc.data();
+            if (!d || d.type !== 'dm') return;
+            const otherUid = (d.participants || []).find(id => id !== me.uid) || '';
+            const otherName = (d.participantNames && d.participantNames[otherUid]) || d.peerName || 'Pengguna Toco';
+            const existing = dmThreads[doc.id] || { roomId: doc.id, peerUid: otherUid, peerName: otherName, messages: [] };
+            existing.peerUid = otherUid || existing.peerUid;
+            existing.peerName = otherName || existing.peerName;
+            existing.lastMessage = d.lastMessage || existing.lastMessage || '';
+            existing.updatedAt = d.updatedAt || existing.updatedAt || Date.now();
+            dmThreads[doc.id] = existing;
+            changed = true;
+          });
+          if (changed) {
+            saveDmThreads();
+            renderChatList();
+          }
+        } catch (e) {}
+      }
+
+      function renderDmMessages() {
+        if (!msgBox || !activeDmRoomId) return;
+        const thread = dmThreads[activeDmRoomId];
+        const msgs = (thread && Array.isArray(thread.messages)) ? thread.messages : [];
+        const me = getMe();
+        if (msgs.length === 0) {
+          msgBox.innerHTML = `<div style="text-align:center;padding:28px 16px;color:#6B7280;font-size:12.5px;">Mulai obrolan dengan <b>${esc(activeDmPeer ? activeDmPeer.name : 'Pengguna')}</b>. Riwayat chat akan tersimpan di daftar Chat.</div>`;
+          return;
+        }
+        msgBox.innerHTML = msgs.map(m => {
+          const isMe = m.senderUid === me.uid;
+          return `
+            <div style="display:flex;justify-content:${isMe ? 'flex-end' : 'flex-start'};">
+              <div style="max-width:82%;padding:9px 12px;border-radius:16px;line-height:1.4;${isMe ? 'background:#0B378E;color:#FFFFFF;border-bottom-right-radius:4px;' : 'background:#FFFFFF;color:#1F2937;border:1px solid #E5E7EB;border-bottom-left-radius:4px;'}">
+                <div>${esc(m.text)}</div>
+                <div style="font-size:9.5px;margin-top:3px;opacity:0.7;text-align:${isMe ? 'right' : 'left'};">${fmtTime(m.createdAt)}</div>
+              </div>
+            </div>`;
+        }).join('');
+        msgBox.scrollTop = msgBox.scrollHeight;
+      }
+
+      function listenDmRoom(roomId) {
+        if (dmUnsub) { dmUnsub(); dmUnsub = null; }
+        const db = getDb();
+        if (!db || !roomId) return;
+        try {
+          dmUnsub = db.collection('chats').doc(roomId).collection('messages')
+            .orderBy('createdAt', 'asc')
+            .onSnapshot((snap) => {
+              if (!dmThreads[roomId]) return;
+              const cloudMsgs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+              dmThreads[roomId].messages = cloudMsgs;
+              if (cloudMsgs.length) {
+                const last = cloudMsgs[cloudMsgs.length - 1];
+                dmThreads[roomId].lastMessage = last.text;
+                dmThreads[roomId].updatedAt = last.createdAt || Date.now();
+              }
+              saveDmThreads();
+              if (window._activeChatMode === 'dm' && activeDmRoomId === roomId) renderDmMessages();
+              renderChatList();
+            }, () => {});
+        } catch (e) {}
+      }
+
+      window.tocoOpenMincoThread = function() {
+        if (dmUnsub) { dmUnsub(); dmUnsub = null; }
+        window._activeChatMode = 'minco';
+        activeDmRoomId = null;
+        activeDmPeer = null;
+        if (titleEl) titleEl.textContent = 'Minco — Admin Toco';
+        if (avatarEl) {
+          avatarEl.textContent = 'M';
+          avatarEl.style.background = '#FFDE00';
+          avatarEl.style.color = '#111111';
+        }
+        if (subEl) {
+          subEl.textContent = '● Online • Siap membantu';
+          subEl.style.color = '#059669';
+        }
+        if (quickEl) quickEl.classList.remove('hidden');
+        if (listV) listV.classList.add('hidden');
+        if (threadV) threadV.classList.remove('hidden');
+        if (typeof renderChat === 'function') renderChat();
+      };
+
+      window.tocoOpenDmThread = function(peer) {
+        if (!peer || !peer.uid) return;
+        const me = getMe();
+        const roomId = makeRoomId(me.uid, peer.uid);
+        window._activeChatMode = 'dm';
+        activeDmRoomId = roomId;
+        activeDmPeer = peer;
+        if (!dmThreads[roomId]) {
+          dmThreads[roomId] = {
+            roomId,
+            peerUid: peer.uid,
+            peerName: peer.name || 'Pengguna Toco',
+            lastMessage: '',
+            updatedAt: Date.now(),
+            messages: []
+          };
+          saveDmThreads();
+        }
+        if (titleEl) titleEl.textContent = peer.name || 'Pengguna Toco';
+        if (avatarEl) {
+          avatarEl.textContent = (peer.name || 'P').charAt(0).toUpperCase();
+          avatarEl.style.background = '#7C3AED';
+          avatarEl.style.color = '#FFFFFF';
+        }
+        if (subEl) {
+          subEl.textContent = peer.tag || 'Pengguna Toco';
+          subEl.style.color = '#6B7280';
+        }
+        if (quickEl) quickEl.classList.add('hidden');
+        if (listV) listV.classList.add('hidden');
+        if (threadV) threadV.classList.remove('hidden');
+        renderDmMessages();
+        listenDmRoom(roomId);
+      };
+
+      window.tocoSendDmMsg = async function(text) {
+        const clean = String(text || '').trim();
+        if (!clean || !activeDmRoomId || !activeDmPeer) return;
+        const me = getMe();
+        const now = Date.now();
+        const msgObj = {
+          senderUid: me.uid,
+          senderName: me.name,
+          text: clean,
+          createdAt: now
+        };
+        if (!dmThreads[activeDmRoomId]) {
+          dmThreads[activeDmRoomId] = {
+            roomId: activeDmRoomId,
+            peerUid: activeDmPeer.uid,
+            peerName: activeDmPeer.name,
+            lastMessage: clean,
+            updatedAt: now,
+            messages: []
+          };
+        }
+        dmThreads[activeDmRoomId].messages.push(msgObj);
+        dmThreads[activeDmRoomId].lastMessage = clean;
+        dmThreads[activeDmRoomId].updatedAt = now;
+        saveDmThreads();
+        renderDmMessages();
+        renderChatList();
+
+        const db = getDb();
+        if (db) {
+          try {
+            const pNames = {};
+            pNames[me.uid] = me.name;
+            pNames[activeDmPeer.uid] = activeDmPeer.name;
+            await db.collection('chats').doc(activeDmRoomId).set({
+              type: 'dm',
+              participants: [me.uid, activeDmPeer.uid],
+              participantNames: pNames,
+              lastMessage: clean,
+              updatedAt: now
+            }, { merge: true });
+            await db.collection('chats').doc(activeDmRoomId).collection('messages').add(msgObj);
+          } catch (e) {}
+        }
+      };
+
+      function hasMincoHistory() {
+        return Array.isArray(chatHistory) && chatHistory.some(m => m.from === 'user' || m.cloudId);
+      }
+
+      function renderChatList() {
+        if (!emptyEl || !listEl) return;
+        const q = searchInp ? searchInp.value.trim().toLowerCase() : '';
+        const rows = [];
+
+        const showMinco = q ? ('minco admin toco'.includes(q)) : hasMincoHistory();
+        if (showMinco) {
+          const lastMinco = chatHistory[chatHistory.length - 1] || { text: 'Online • Siap membantu', ts: Date.now() };
+          rows.push(`
+            <button type="button" data-open-minco="1" style="width:100%;padding:13px 16px;display:flex;align-items:center;gap:12px;text-align:left;background:#FFFFFF;border:none;border-bottom:1px solid #F3F4F6;cursor:pointer;">
+              <span style="width:44px;height:44px;border-radius:9999px;background:#FFDE00;color:#111111;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">M</span>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:14px;font-weight:800;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Minco — Admin Toco</span>
+                  <span style="font-size:11px;color:#9CA3AF;flex-shrink:0;">${fmtTime(lastMinco.ts)}</span>
+                </div>
+                <div style="font-size:12.5px;color:#6B7280;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(lastMinco.text || 'Online • Siap membantu')}</div>
+              </div>
+            </button>`);
+        }
+
+        const activeRooms = Object.values(dmThreads)
+          .filter(t => t && (t.lastMessage || (t.messages && t.messages.length > 0)))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+        const shownPeerUids = new Set();
+        activeRooms.forEach(t => {
+          if (q && !(t.peerName || '').toLowerCase().includes(q) && !(t.lastMessage || '').toLowerCase().includes(q)) return;
+          shownPeerUids.add(t.peerUid);
+          rows.push(`
+            <button type="button" data-open-dm="${esc(t.peerUid)}" data-dm-name="${esc(t.peerName || 'Pengguna Toco')}" style="width:100%;padding:13px 16px;display:flex;align-items:center;gap:12px;text-align:left;background:#FFFFFF;border:none;border-bottom:1px solid #F3F4F6;cursor:pointer;">
+              <span style="width:44px;height:44px;border-radius:9999px;background:#7C3AED;color:#FFFFFF;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${esc((t.peerName || 'P').charAt(0).toUpperCase())}</span>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:14px;font-weight:700;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.peerName || 'Pengguna Toco')}</span>
+                  <span style="font-size:11px;color:#9CA3AF;flex-shrink:0;">${fmtTime(t.updatedAt)}</span>
+                </div>
+                <div style="font-size:12.5px;color:#6B7280;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.lastMessage || '')}</div>
+              </div>
+            </button>`);
+        });
+
+        if (q) {
+          const matches = directoryUsers.filter(u => !shownPeerUids.has(u.uid) && (u.name || '').toLowerCase().includes(q));
+          if (matches.length) {
+            rows.push(`<div style="padding:8px 16px 4px;font-size:11px;font-weight:700;color:#9CA3AF;text-transform:uppercase;letter-spacing:0.4px;background:#F9FAFB;">Mulai Chat Baru</div>`);
+            matches.forEach(u => {
+              rows.push(`
+                <button type="button" data-open-dm="${esc(u.uid)}" data-dm-name="${esc(u.name)}" data-dm-tag="${esc(u.tag || 'Pengguna Toco')}" style="width:100%;padding:12px 16px;display:flex;align-items:center;gap:12px;text-align:left;background:#FFFFFF;border:none;border-bottom:1px solid #F3F4F6;cursor:pointer;">
+                  <span style="width:40px;height:40px;border-radius:9999px;background:#E0E7FF;color:#3730A3;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(u.initial || 'P')}</span>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:13.5px;font-weight:700;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(u.name)}</div>
+                    <div style="font-size:11.5px;color:#6B7280;">${esc(u.tag || 'Pengguna Toco')}</div>
+                  </div>
+                </button>`);
+            });
+          }
+        }
+
+        if (rows.length === 0) {
+          emptyEl.classList.remove('hidden');
+          listEl.classList.add('hidden');
+          listEl.innerHTML = '';
+        } else {
+          emptyEl.classList.add('hidden');
+          listEl.classList.remove('hidden');
+          listEl.innerHTML = rows.join('');
+        }
+      }
+
+      window.tocoRenderChatList = renderChatList;
+      window.tocoOpenChatInbox = function() {
+        registerMeInDirectory();
+        renderChatList();
+        syncMyCloudDmRooms();
+        loadDirectoryUsers().then(() => { if (searchInp && searchInp.value.trim()) renderChatList(); });
+      };
+
+      if (listEl) {
+        listEl.addEventListener('click', (e) => {
+          const mincoBtn = e.target.closest('[data-open-minco]');
+          if (mincoBtn) { window.tocoOpenMincoThread(); return; }
+          const dmBtn = e.target.closest('[data-open-dm]');
+          if (dmBtn) {
+            window.tocoOpenDmThread({
+              uid: dmBtn.dataset.openDm,
+              name: dmBtn.dataset.dmName || 'Pengguna Toco',
+              tag: dmBtn.dataset.dmTag || 'Pengguna Toco'
+            });
+          }
+        });
+      }
 
       if (closeBtn) {
         closeBtn.addEventListener('click', () => {
           document.getElementById('chatModal')?.classList.add('hidden');
           document.body.style.overflow = '';
+          if (dmUnsub) { dmUnsub(); dmUnsub = null; }
         });
       }
       if (backBtn) {
         backBtn.addEventListener('click', () => {
+          if (dmUnsub) { dmUnsub(); dmUnsub = null; }
           if (threadV) threadV.classList.add('hidden');
           if (listV) listV.classList.remove('hidden');
+          renderChatList();
         });
       }
       if (filterBtn) {
         filterBtn.addEventListener('click', () => {
-          if (typeof showToast === 'function') showToast('Semua chat ditampilkan');
+          renderChatList();
+          if (typeof showToast === 'function') showToast('Semua riwayat chat ditampilkan');
         });
       }
       if (searchInp) {
         searchInp.addEventListener('input', () => {
-          const q = searchInp.value.trim().toLowerCase();
-          const emptyEl = document.getElementById('chatEmptyState');
-          const listEl = document.getElementById('chatThreadList');
-          if (!emptyEl || !listEl) return;
-          if (!q) {
-            emptyEl.classList.remove('hidden');
-            listEl.classList.add('hidden');
-            return;
-          }
-          if ('minco admin toco'.includes(q)) {
-            emptyEl.classList.add('hidden');
-            listEl.classList.remove('hidden');
-            listEl.innerHTML = `<button type="button" id="openMincoFromSearch" class="w-full px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 text-left transition">
-              <span class="w-10 h-10 rounded-full bg-primary-60 text-[#111111] font-black text-sm flex items-center justify-center shrink-0">M</span>
-              <div class="flex-1 min-w-0">
-                <div class="text-[14px] font-bold text-[#111111] truncate">Minco — Admin Toco</div>
-                <div class="text-[12px] text-[#6B7280] truncate">Online • Siap membantu</div>
-              </div>
-            </button>`;
-            const btn = document.getElementById('openMincoFromSearch');
-            if (btn) btn.addEventListener('click', () => {
-              if (listV) listV.classList.add('hidden');
-              if (threadV) threadV.classList.remove('hidden');
-              if (typeof renderChat === 'function') renderChat();
-            });
+          if (!directoryUsers.length) {
+            loadDirectoryUsers().then(renderChatList);
           } else {
-            emptyEl.classList.remove('hidden');
-            listEl.classList.add('hidden');
+            renderChatList();
           }
         });
       }
+
+      setTimeout(() => { registerMeInDirectory(); syncMyCloudDmRooms(); }, 1800);
+      renderChatList();
     })();
   </script>
 
@@ -6892,11 +7272,15 @@
                 snap.docs.forEach(doc => {
                   const m = doc.data();
                   if (m.from === 'admin' && !existingTexts.has(doc.id)) {
-                    chatHistory.push({ from: 'bot', text: m.text, cloudId: doc.id });
+                    chatHistory.push({ from: 'bot', text: m.text, cloudId: doc.id, ts: m.createdAt || Date.now() });
                     added = true;
                   }
                 });
-                if (added) renderChat();
+                if (added) {
+                  if (typeof saveMincoHistory === 'function') saveMincoHistory();
+                  if (window._activeChatMode !== 'dm') renderChat();
+                  if (typeof window.tocoRenderChatList === 'function') window.tocoRenderChatList();
+                }
               }
             }, () => {});
         } catch (e) {}
@@ -6927,7 +7311,7 @@
         if (!db) { renderAdminChatInbox(); return; }
         try {
           const snap = await db.collection('chats').orderBy('updatedAt', 'desc').get();
-          adminChats = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+          adminChats = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(c => c.type !== 'dm');
         } catch (e) {}
         renderAdminChatInbox();
       }
