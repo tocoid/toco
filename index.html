@@ -4342,6 +4342,7 @@
       if (!clean) return;
       chatHistory.push({ from: 'user', text: clean });
       renderChat();
+      if (typeof window.tocoSendMincoToCloud === 'function') window.tocoSendMincoToCloud(clean);
       const lower = clean.toLowerCase();
       let reply = 'Terima kasih sudah menghubungi Minco! Pesanmu sudah kami terima.';
       if (lower.includes('ongkir')) reply = 'Kamu bisa klaim voucher Gratis Ongkir (hemat Rp15.000) langsung di bagian "Buruan Klaim Promonya!" atau di dalam Keranjang belanja ya 🚚';
@@ -4373,7 +4374,7 @@
         <div class="border border-neutral-200 rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-bold text-neutral-500">#${tx.id} • ${tx.date}</span>
-            <span class="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full">${tx.status}</span>
+            <span class="${tx.status === 'Lunas / Dikonfirmasi' ? 'bg-emerald-50 text-emerald-700' : tx.status === 'Dibatalkan' ? 'bg-rose-50 text-rose-600' : tx.status === 'Menunggu Konfirmasi' ? 'bg-blue-50 text-[#0B378E]' : 'bg-amber-50 text-amber-800'} font-bold px-2 py-0.5 rounded-full">${tx.status}</span>
           </div>
           <div class="text-xs font-semibold text-neutral-800">${tx.summary}</div>
           <div class="flex items-center justify-between pt-2 border-t border-neutral-100 text-xs">
@@ -5092,14 +5093,22 @@
       const first = entries.length ? PRODUCTS.find(x => x.id === Number(entries[0][0])) : null;
       const summary = first ? `${first.title}${entries.length > 1 ? ` + ${entries.length - 1} produk lain` : ''}` : 'Pesanan Toco';
       const totalStr = formatRp(currentGrandTotal);
-      transactions.unshift({
+      const uInfo = (typeof window.tocoGetCurrentUser === 'function') ? window.tocoGetCurrentUser() : null;
+      const newOrder = {
         id: 'TC' + Math.floor(100000 + Math.random() * 900000),
         date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
         summary,
         total: totalStr,
-        status: 'Menunggu Pembayaran'
-      });
+        totalNum: currentGrandTotal,
+        buyerName: uInfo ? uInfo.name : 'Pembeli',
+        buyerUid: uInfo ? uInfo.uid : '',
+        status: 'Menunggu Pembayaran',
+        createdAt: Date.now()
+      };
+      transactions.unshift(newOrder);
+      window._lastOrderId = newOrder.id;
       try { localStorage.setItem('toco_transactions', JSON.stringify(transactions)); } catch (err) {}
+      if (typeof window.tocoSaveOrderToCloud === 'function') window.tocoSaveOrderToCloud(newOrder);
       state.cart = {};
       selectedVoucher = '';
       renderCart();
@@ -5115,6 +5124,16 @@
 
     document.getElementById('finishQrisBtn').addEventListener('click', () => {
       clearInterval(qrisInterval);
+      if (window._lastOrderId) {
+        const target = transactions.find(t => t.id === window._lastOrderId);
+        if (target && target.status === 'Menunggu Pembayaran') {
+          target.status = 'Menunggu Konfirmasi';
+          try { localStorage.setItem('toco_transactions', JSON.stringify(transactions)); } catch (err) {}
+          if (typeof window.tocoUpdateOrderStatusCloud === 'function') {
+            window.tocoUpdateOrderStatusCloud(target.id, 'Menunggu Konfirmasi');
+          }
+        }
+      }
       document.getElementById('qrisPage').classList.add('hidden');
       renderTransactions();
       openEl('txModal', true);
@@ -5525,6 +5544,11 @@
       // Ganti dengan email Gmail adminmu (huruf kecil). Selama kosong [], Panel Admin tersembunyi untuk semua pengguna.
       window.TOCO_ADMIN_EMAILS = ['farizzamzami075@gmail.com'];
       window.tocoIsLoggedIn = () => !!currentUser;
+      window.tocoGetCurrentUser = () => currentUser ? {
+        uid: currentUser.uid,
+        name: currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Pengguna'),
+        email: currentUser.email || ''
+      } : null;
       window.tocoIsAdmin = () => {
         if (!currentUser || !Array.isArray(window.TOCO_ADMIN_EMAILS) || window.TOCO_ADMIN_EMAILS.length === 0) return false;
         const em = (currentUser.email || '').trim().toLowerCase();
@@ -5782,6 +5806,45 @@
             Simpan &amp; Tampilkan Produk
           </button>
         </form>
+      </section>
+
+      <!-- Konfirmasi Pesanan & Pembayaran -->
+      <section class="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[14px] font-extrabold text-[#111111]">Pesanan &amp; Pembayaran</h2>
+            <span id="adminOrderCountBadge" class="text-[10.5px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <button id="adminRefreshOrdersBtn" type="button" class="text-[11px] font-bold text-[#0B378E] hover:underline">Muat Ulang</button>
+        </div>
+        <div id="adminOrderList" class="space-y-2.5">
+          <div class="text-center py-5 text-[12px] text-neutral-400">Belum ada pesanan masuk.</div>
+        </div>
+      </section>
+
+      <!-- Chat Minco Masuk (Terhubung ke Akun Admin) -->
+      <section class="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[14px] font-extrabold text-[#111111]">Chat Minco Masuk</h2>
+            <span id="adminChatCountBadge" class="text-[10.5px] font-extrabold bg-blue-100 text-[#0B378E] px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <button id="adminRefreshChatsBtn" type="button" class="text-[11px] font-bold text-[#0B378E] hover:underline">Muat Ulang</button>
+        </div>
+        <div id="adminChatInbox" class="space-y-2">
+          <div class="text-center py-5 text-[12px] text-neutral-400">Belum ada pesan masuk ke Minco.</div>
+        </div>
+        <div id="adminChatReplyBox" class="hidden mt-3 border border-neutral-200 rounded-xl overflow-hidden bg-[#F8FAFC]">
+          <div class="px-3 py-2 bg-white border-b border-neutral-200 flex items-center justify-between gap-2">
+            <div class="text-[12.5px] font-extrabold text-[#111111] truncate" id="adminReplyTargetName">Pengguna</div>
+            <button id="adminCloseReplyBtn" type="button" class="text-[11px] font-bold text-neutral-500 hover:text-neutral-800">Tutup</button>
+          </div>
+          <div id="adminReplyMessages" class="p-3 space-y-2 max-h-56 overflow-y-auto text-[12px]"></div>
+          <form id="adminReplyForm" class="p-2 bg-white border-t border-neutral-200 flex gap-2">
+            <input id="adminReplyInput" type="text" placeholder="Balas sebagai Minco..." class="flex-1 text-[12.5px] border border-neutral-300 rounded-lg px-3 py-2 outline-none focus:border-[#0B378E]" />
+            <button type="submit" class="px-3.5 py-2 rounded-lg bg-primary-60 text-[#111111] font-extrabold text-[12px]">Kirim</button>
+          </form>
+        </div>
       </section>
 
       <!-- Daftar Produk Aktif -->
@@ -6313,6 +6376,337 @@
           }
         });
       }
+    })();
+  </script>
+
+
+  <!-- Admin Orders & Minco Live Chat Bridge (Cloud Firestore + Local Fallback) -->
+  <script>
+    (function initTocoOrdersAndMinco() {
+      let db = null;
+      try {
+        if (typeof firebase !== 'undefined' && firebase.apps.length && firebase.firestore) {
+          db = firebase.firestore();
+        }
+      } catch (e) { db = null; }
+
+      const orderListEl = document.getElementById('adminOrderList');
+      const orderCountEl = document.getElementById('adminOrderCountBadge');
+      const refreshOrdersBtn = document.getElementById('adminRefreshOrdersBtn');
+      const chatInboxEl = document.getElementById('adminChatInbox');
+      const chatCountEl = document.getElementById('adminChatCountBadge');
+      const refreshChatsBtn = document.getElementById('adminRefreshChatsBtn');
+      const replyBox = document.getElementById('adminChatReplyBox');
+      const replyTargetName = document.getElementById('adminReplyTargetName');
+      const replyMessages = document.getElementById('adminReplyMessages');
+      const replyForm = document.getElementById('adminReplyForm');
+      const replyInput = document.getElementById('adminReplyInput');
+      const closeReplyBtn = document.getElementById('adminCloseReplyBtn');
+
+      let cloudOrders = [];
+      let adminChats = [];
+      let activeReplyChatId = null;
+      let activeReplyUnsub = null;
+      let buyerChatUnsub = null;
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+      function notify(msg) { if (typeof showToast === 'function') showToast(msg); }
+
+      function getGuestChatId() {
+        let gid = localStorage.getItem('toco_guest_chat_id');
+        if (!gid) {
+          gid = 'guest_' + Math.random().toString(36).slice(2, 10);
+          try { localStorage.setItem('toco_guest_chat_id', gid); } catch (e) {}
+        }
+        return gid;
+      }
+
+      function getBuyerChatIdentity() {
+        const u = (typeof window.tocoGetCurrentUser === 'function') ? window.tocoGetCurrentUser() : null;
+        return u ? { id: u.uid, name: u.name } : { id: getGuestChatId(), name: 'Pengunjung' };
+      }
+
+      // ---- ORDERS SYNC ----
+      window.tocoSaveOrderToCloud = async (order) => {
+        if (!db || !order || !order.id) return;
+        try {
+          await db.collection('orders').doc(String(order.id)).set(order, { merge: true });
+        } catch (e) {}
+      };
+
+      window.tocoUpdateOrderStatusCloud = async (orderId, status) => {
+        if (!db || !orderId) return;
+        try {
+          await db.collection('orders').doc(String(orderId)).set({ status, updatedAt: Date.now() }, { merge: true });
+        } catch (e) {}
+      };
+
+      function getMergedOrders() {
+        const local = (typeof transactions !== 'undefined' && Array.isArray(transactions)) ? transactions : [];
+        const seen = new Set();
+        const out = [];
+        for (const src of [cloudOrders, local]) {
+          for (const o of src) {
+            if (!o || !o.id || seen.has(o.id)) continue;
+            seen.add(o.id);
+            out.push(o);
+          }
+        }
+        return out;
+      }
+
+      function statusBadgeClass(st) {
+        if (st === 'Lunas / Dikonfirmasi') return 'bg-emerald-100 text-emerald-700';
+        if (st === 'Dibatalkan') return 'bg-rose-100 text-rose-600';
+        if (st === 'Menunggu Konfirmasi') return 'bg-blue-100 text-[#0B378E]';
+        return 'bg-amber-100 text-amber-800';
+      }
+
+      function renderAdminOrders() {
+        if (!orderListEl) return;
+        const orders = getMergedOrders();
+        const pendingCount = orders.filter(o => o.status === 'Menunggu Pembayaran' || o.status === 'Menunggu Konfirmasi').length;
+        if (orderCountEl) orderCountEl.textContent = String(pendingCount || orders.length);
+        if (orders.length === 0) {
+          orderListEl.innerHTML = '<div class="text-center py-5 text-[12px] text-neutral-400">Belum ada pesanan masuk.</div>';
+          return;
+        }
+        orderListEl.innerHTML = orders.map(o => `
+          <div class="p-3 rounded-xl border border-neutral-200 bg-neutral-50/70 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold text-neutral-600">#${esc(o.id)} · ${esc(o.date || '')}</span>
+              <span class="font-bold px-2 py-0.5 rounded-full ${statusBadgeClass(o.status)}">${esc(o.status || 'Menunggu Pembayaran')}</span>
+            </div>
+            <div class="text-[12.5px] font-bold text-[#111111]">${esc(o.summary || 'Pesanan Toco')}</div>
+            <div class="flex items-center justify-between text-[11.5px] text-neutral-600">
+              <span>Pembeli: <b>${esc(o.buyerName || 'Pembeli')}</b></span>
+              <span class="font-extrabold text-[#DC2626]">${esc(o.total || '')}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button type="button" data-ord-confirm="${esc(o.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">Konfirmasi Lunas</button>
+              <button type="button" data-ord-cancel="${esc(o.id)}" class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold transition">Batalkan</button>
+              <button type="button" data-ord-del="${esc(o.id)}" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold transition">Hapus</button>
+            </div>
+          </div>`).join('');
+      }
+
+      async function loadCloudOrders() {
+        if (!db) { renderAdminOrders(); return; }
+        try {
+          const snap = await db.collection('orders').orderBy('createdAt', 'desc').get();
+          cloudOrders = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+          // Sync latest status into buyer's local transactions too
+          if (typeof transactions !== 'undefined' && Array.isArray(transactions)) {
+            let changed = false;
+            for (const co of cloudOrders) {
+              const lt = transactions.find(t => t.id === co.id);
+              if (lt && lt.status !== co.status) { lt.status = co.status; changed = true; }
+            }
+            if (changed) {
+              try { localStorage.setItem('toco_transactions', JSON.stringify(transactions)); } catch (e) {}
+              if (typeof renderTransactions === 'function') renderTransactions();
+            }
+          }
+        } catch (e) {}
+        renderAdminOrders();
+      }
+
+      if (orderListEl) orderListEl.addEventListener('click', async (e) => {
+        const confBtn = e.target.closest('[data-ord-confirm]');
+        const cancBtn = e.target.closest('[data-ord-cancel]');
+        const delBtn = e.target.closest('[data-ord-del]');
+        if (confBtn || cancBtn) {
+          const id = (confBtn || cancBtn).dataset[confBtn ? 'ordConfirm' : 'ordCancel'];
+          const nextStatus = confBtn ? 'Lunas / Dikonfirmasi' : 'Dibatalkan';
+          const co = cloudOrders.find(o => o.id === id);
+          if (co) co.status = nextStatus;
+          if (typeof transactions !== 'undefined') {
+            const lt = transactions.find(t => t.id === id);
+            if (lt) {
+              lt.status = nextStatus;
+              try { localStorage.setItem('toco_transactions', JSON.stringify(transactions)); } catch (err) {}
+            }
+          }
+          await window.tocoUpdateOrderStatusCloud(id, nextStatus);
+          renderAdminOrders();
+          if (typeof renderTransactions === 'function') renderTransactions();
+          notify(`Pesanan #${id}: ${nextStatus}`);
+          return;
+        }
+        if (delBtn) {
+          const id = delBtn.dataset.ordDel;
+          if (!confirm(`Hapus pesanan #${id}?`)) return;
+          cloudOrders = cloudOrders.filter(o => o.id !== id);
+          if (typeof transactions !== 'undefined') {
+            const idx = transactions.findIndex(t => t.id === id);
+            if (idx >= 0) {
+              transactions.splice(idx, 1);
+              try { localStorage.setItem('toco_transactions', JSON.stringify(transactions)); } catch (err) {}
+            }
+          }
+          if (db) { try { await db.collection('orders').doc(String(id)).delete(); } catch (err) {} }
+          renderAdminOrders();
+          if (typeof renderTransactions === 'function') renderTransactions();
+          notify('Pesanan dihapus');
+        }
+      });
+
+      if (refreshOrdersBtn) refreshOrdersBtn.addEventListener('click', () => {
+        loadCloudOrders();
+        notify('Daftar pesanan diperbarui');
+      });
+
+      // ---- MINCO LIVE CHAT BRIDGE ----
+      window.tocoSendMincoToCloud = async (text) => {
+        if (!db || !text) return;
+        const me = getBuyerChatIdentity();
+        try {
+          await db.collection('chats').doc(me.id).set({
+            userName: me.name,
+            lastMessage: text,
+            updatedAt: Date.now(),
+            unreadAdmin: true
+          }, { merge: true });
+          await db.collection('chats').doc(me.id).collection('messages').add({
+            from: 'user',
+            senderName: me.name,
+            text,
+            createdAt: Date.now()
+          });
+          listenBuyerMincoReplies();
+        } catch (e) {}
+      };
+
+      function listenBuyerMincoReplies() {
+        if (!db || buyerChatUnsub) return;
+        const me = getBuyerChatIdentity();
+        try {
+          buyerChatUnsub = db.collection('chats').doc(me.id).collection('messages')
+            .orderBy('createdAt', 'asc')
+            .onSnapshot((snap) => {
+              const adminMsgs = snap.docs
+                .map(d => d.data())
+                .filter(m => m.from === 'admin');
+              if (adminMsgs.length && typeof chatHistory !== 'undefined' && typeof renderChat === 'function') {
+                const existingTexts = new Set(chatHistory.filter(c => c.cloudId).map(c => c.cloudId));
+                let added = false;
+                snap.docs.forEach(doc => {
+                  const m = doc.data();
+                  if (m.from === 'admin' && !existingTexts.has(doc.id)) {
+                    chatHistory.push({ from: 'bot', text: m.text, cloudId: doc.id });
+                    added = true;
+                  }
+                });
+                if (added) renderChat();
+              }
+            }, () => {});
+        } catch (e) {}
+      }
+
+      function renderAdminChatInbox() {
+        if (!chatInboxEl) return;
+        const unread = adminChats.filter(c => c.unreadAdmin).length;
+        if (chatCountEl) chatCountEl.textContent = String(unread || adminChats.length);
+        if (adminChats.length === 0) {
+          chatInboxEl.innerHTML = '<div class="text-center py-5 text-[12px] text-neutral-400">Belum ada pesan masuk ke Minco.</div>';
+          return;
+        }
+        chatInboxEl.innerHTML = adminChats.map(c => `
+          <button type="button" data-open-admin-chat="${esc(c.id)}" class="w-full p-2.5 rounded-xl border border-neutral-200 hover:bg-neutral-50 flex items-center gap-2.5 text-left transition">
+            <span class="w-8 h-8 rounded-full bg-[#7C3AED] text-white text-xs font-bold flex items-center justify-center shrink-0">${esc((c.userName || 'P').charAt(0).toUpperCase())}</span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[12.5px] font-bold text-[#111111] truncate">${esc(c.userName || 'Pengguna')}</span>
+                ${c.unreadAdmin ? '<span class="text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full">Baru</span>' : ''}
+              </div>
+              <div class="text-[11px] text-neutral-500 truncate">${esc(c.lastMessage || '')}</div>
+            </div>
+          </button>`).join('');
+      }
+
+      async function loadAdminChats() {
+        if (!db) { renderAdminChatInbox(); return; }
+        try {
+          const snap = await db.collection('chats').orderBy('updatedAt', 'desc').get();
+          adminChats = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+        } catch (e) {}
+        renderAdminChatInbox();
+      }
+
+      function openAdminChatThread(chatId) {
+        if (!db || !replyBox || !replyMessages) return;
+        if (activeReplyUnsub) { activeReplyUnsub(); activeReplyUnsub = null; }
+        activeReplyChatId = chatId;
+        const meta = adminChats.find(c => c.id === chatId);
+        if (replyTargetName) replyTargetName.textContent = meta ? (meta.userName || 'Pengguna') : 'Pengguna';
+        replyBox.classList.remove('hidden');
+        db.collection('chats').doc(chatId).set({ unreadAdmin: false }, { merge: true }).catch(() => {});
+        if (meta) { meta.unreadAdmin = false; renderAdminChatInbox(); }
+        activeReplyUnsub = db.collection('chats').doc(chatId).collection('messages')
+          .orderBy('createdAt', 'asc')
+          .onSnapshot((snap) => {
+            replyMessages.innerHTML = snap.docs.map(d => {
+              const m = d.data();
+              const isAdmin = m.from === 'admin';
+              return `<div class="flex ${isAdmin ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[82%] px-3 py-1.5 rounded-xl ${isAdmin ? 'bg-primary-60 text-[#111111] font-semibold' : 'bg-white border border-neutral-200 text-neutral-800'}">${esc(m.text)}</div>
+              </div>`;
+            }).join('') || '<div class="text-center text-neutral-400 py-3">Belum ada isi pesan.</div>';
+            replyMessages.scrollTop = replyMessages.scrollHeight;
+          }, () => {});
+      }
+
+      if (chatInboxEl) chatInboxEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-admin-chat]');
+        if (btn) openAdminChatThread(btn.dataset.openAdminChat);
+      });
+      if (closeReplyBtn) closeReplyBtn.addEventListener('click', () => {
+        if (activeReplyUnsub) { activeReplyUnsub(); activeReplyUnsub = null; }
+        activeReplyChatId = null;
+        if (replyBox) replyBox.classList.add('hidden');
+      });
+      if (replyForm) replyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = (replyInput?.value || '').trim();
+        if (!text || !activeReplyChatId || !db) return;
+        replyInput.value = '';
+        try {
+          await db.collection('chats').doc(activeReplyChatId).collection('messages').add({
+            from: 'admin',
+            senderName: 'Minco',
+            text,
+            createdAt: Date.now()
+          });
+          await db.collection('chats').doc(activeReplyChatId).set({
+            lastMessage: 'Minco: ' + text,
+            updatedAt: Date.now(),
+            unreadAdmin: false
+          }, { merge: true });
+          notify('Balasan Minco terkirim');
+        } catch (err) {
+          notify('Gagal mengirim balasan — cek Firestore Rules');
+        }
+      });
+      if (refreshChatsBtn) refreshChatsBtn.addEventListener('click', () => {
+        loadAdminChats();
+        notify('Inbox Minco diperbarui');
+      });
+
+      // Refresh orders & Minco inbox whenever admin opens Panel Admin
+      const baseOpenAdmin = window.openAdminPage;
+      if (typeof baseOpenAdmin === 'function') {
+        window.openAdminPage = function () {
+          baseOpenAdmin();
+          loadCloudOrders();
+          loadAdminChats();
+        };
+      }
+
+      // Initial buyer sync
+      loadCloudOrders();
+      listenBuyerMincoReplies();
     })();
   </script>
 
