@@ -2680,7 +2680,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
           </svg>
-          <span>Dikirim ke <strong class="font-bold text-[#111111]">Iya</strong></span>
+          <span id="cartAddrLabel">Dikirim ke <strong class="font-bold text-[#111111]">Atur alamat</strong></span>
           <span class="cart-utama-badge">Utama</span>
           <svg class="w-3.5 h-3.5 text-[#6B7280]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -3612,13 +3612,8 @@
             <span class="text-xs font-bold text-neutral-500">Alamat Pengiriman</span>
             <button id="editAddrBtn" type="button" class="text-xs font-extrabold text-secondary-60 hover:underline">Ubah Alamat</button>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-extrabold text-[#111111]">📍 Rumah</span>
-            <span class="text-[10px] font-bold bg-[#E7EBF4] text-secondary-60 px-2 py-0.5 rounded">Utama</span>
-          </div>
-          <div id="checkoutAddrText" class="text-xs text-neutral-600 mt-1.5 leading-relaxed">
-            <strong>Budi Santoso</strong> • 0812-3456-7890<br/>
-            Jl. Merdeka No. 10, Kec. Semarang Tengah, Kota Semarang, 50132
+          <div id="checkoutAddrDisplay" class="text-xs text-neutral-600 leading-relaxed">
+            <div class="text-neutral-500 italic">Belum ada alamat. Klik <strong>Ubah Alamat</strong> untuk mengisi alamat pengiriman kamu.</div>
           </div>
         </div>
 
@@ -3815,23 +3810,53 @@
     </div>
   </div>
 
-  <!-- Daftar Alamat Pengiriman Bottom Sheet -->
-  <div id="addrSheet" class="hidden fixed inset-x-0 bottom-0 z-[57] bg-white rounded-t-3xl shadow-2xl border-t border-neutral-100 max-w-xl mx-auto flex flex-col max-h-[82vh]">
-    <div class="flex items-center justify-between px-5 py-4 border-b border-neutral-100">
-      <h3 class="text-[16px] font-extrabold text-[#111111]">Daftar Alamat Pengiriman</h3>
+  <!-- Shared Backdrop for Checkout Sheets -->
+  <div id="coSheetBackdrop" class="hidden fixed inset-0 bg-black/45" style="z-index: 75;"></div>
+
+  <!-- Form Alamat Pengiriman (kosong agar pembeli isi sendiri) -->
+  <div id="addrSheet" class="hidden fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-neutral-100 max-w-xl mx-auto flex flex-col max-h-[88vh]" style="z-index: 80;">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-neutral-100 shrink-0">
+      <h3 class="text-[16px] font-extrabold text-[#111111]">Alamat Pengiriman</h3>
       <button id="closeAddrSheetBtn" type="button" class="p-1 rounded-full hover:bg-neutral-100 text-neutral-500">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
       </button>
     </div>
-    <div id="addrListContainer" class="p-4 space-y-3 overflow-y-auto flex-1"></div>
-    <div class="p-4 border-t border-neutral-100 flex gap-2.5">
-      <button id="addNewAddrBtn" type="button" class="flex-1 py-3 rounded-xl border border-neutral-300 bg-white text-[13px] font-extrabold text-[#111111] hover:bg-neutral-50 transition">Tambah Baru</button>
-      <button id="saveAddrBtn" type="button" class="flex-1 py-3 rounded-xl bg-primary-60 hover:bg-[#f2c800] text-[13px] font-extrabold text-[#111111] transition">Pilih dan Simpan</button>
-    </div>
+    <form id="addrForm" class="p-4 space-y-3 overflow-y-auto flex-1">
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-600 mb-1" for="addrLabelInput">Label Alamat</label>
+        <input id="addrLabelInput" type="text" placeholder="Contoh: Rumah, Kos, Kantor" class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2.5 outline-none focus:border-primary-60" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-600 mb-1" for="addrNameInput">Nama Penerima *</label>
+        <input id="addrNameInput" type="text" required placeholder="Masukkan nama lengkap penerima" class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2.5 outline-none focus:border-primary-60" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-600 mb-1" for="addrPhoneInput">Nomor HP / WhatsApp *</label>
+        <input id="addrPhoneInput" type="tel" required placeholder="Contoh: 081234567890" class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2.5 outline-none focus:border-primary-60" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-neutral-600 mb-1" for="addrFullInput">Alamat Lengkap *</label>
+        <textarea id="addrFullInput" rows="3" required placeholder="Nama jalan, nomor rumah, RT/RW, patokan..." class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2.5 outline-none focus:border-primary-60 resize-none"></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-bold text-neutral-600 mb-1" for="addrCityInput">Kota / Kecamatan *</label>
+          <input id="addrCityInput" type="text" required placeholder="Contoh: Semarang" class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2.5 outline-none focus:border-primary-60" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-neutral-600 mb-1" for="addrZipInput">Kode Pos</label>
+          <input id="addrZipInput" type="text" inputmode="numeric" placeholder="Contoh: 50229" class="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2.5 outline-none focus:border-primary-60" />
+        </div>
+      </div>
+      <div class="pt-2 flex gap-2.5">
+        <button id="clearAddrBtn" type="button" class="flex-1 py-3 rounded-xl border border-neutral-300 bg-white text-[13px] font-extrabold text-[#111111] hover:bg-neutral-50 transition">Kosongkan</button>
+        <button id="saveAddrBtn" type="submit" class="flex-1 py-3 rounded-xl bg-primary-60 hover:bg-[#f2c800] text-[13px] font-extrabold text-[#111111] transition">Simpan Alamat</button>
+      </div>
+    </form>
   </div>
 
   <!-- Pilih Metode Pengiriman Bottom Sheet -->
-  <div id="shippingSheet" class="hidden fixed inset-x-0 bottom-0 z-[57] bg-white rounded-t-3xl shadow-2xl border-t border-neutral-100 max-w-xl mx-auto flex flex-col max-h-[86vh]">
+  <div id="shippingSheet" class="hidden fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-neutral-100 max-w-xl mx-auto flex flex-col max-h-[86vh]" style="z-index: 80;">
     <div class="flex items-center gap-3 px-5 py-4 border-b border-neutral-100 shrink-0">
       <button id="closeShippingSheetBtn" type="button" class="p-1 -ml-1 rounded-full hover:bg-neutral-100 text-neutral-600">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -4210,7 +4235,7 @@
     }
 
     function closeAll() {
-      ['overlayBackdrop', 'navDrawer', 'notifModal', 'reviewModal', 'infoModal', 'categoryDropdown', 'txModal', 'chatModal', 'trustSheet', 'checkoutPage', 'paySheet', 'qrisPage', 'addrSheet', 'shippingSheet'].forEach(id => {
+      ['overlayBackdrop', 'navDrawer', 'notifModal', 'reviewModal', 'infoModal', 'categoryDropdown', 'txModal', 'chatModal', 'trustSheet', 'checkoutPage', 'paySheet', 'qrisPage', 'coSheetBackdrop', 'addrSheet', 'shippingSheet'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -4785,34 +4810,52 @@
       ]}
     ];
 
-    const DEMO_ADDRESSES = [
-      { id: 'a1', label: 'iya', primary: true, person: 'celek • 0895321343195', full: 'JL. suci gg Regalia no 99 rt 16 Rw 04 Ciracas, Ciracas, Kota Jakarta Timur, DKI Jakarta, 13740' },
-      { id: 'a2', label: 'jl. nangka', primary: false, person: 'fajar • 0895321343195', full: 'kos pak nur Jalan Naga Banda 4 74, Sekaran Kel., Gunung Pati, Semarang Kota, 50229, Jawa Tengah' }
-    ];
-    let selectedAddrId = 'a1';
-    let pendingAddrId = 'a1';
-    let selectedCourierName = 'J&T Regular';
-    let pendingCourier = { logo: 'jnt', name: 'J&T Regular', price: 18000, eta: 'Estimasi tiba 1–3 hari' };
+    const ADDR_STORAGE_KEY = 'toco_buyer_address_v1';
+    let buyerAddress = null;
+    try {
+      const saved = localStorage.getItem(ADDR_STORAGE_KEY);
+      if (saved) buyerAddress = JSON.parse(saved);
+    } catch (e) {}
 
-    function renderAddrList() {
-      const box = document.getElementById('addrListContainer');
-      if (!box) return;
-      box.innerHTML = DEMO_ADDRESSES.map(a => `
-        <button type="button" data-pick-addr="${a.id}" class="w-full text-left p-3.5 rounded-xl border-2 transition ${pendingAddrId === a.id ? 'border-[#FFD400] bg-[#FFFDF2]' : 'border-neutral-200 bg-white hover:bg-neutral-50'}">
-          <div class="flex items-center gap-2 mb-1">
-            <span class="text-[13px] font-extrabold text-[#111111]">${a.label}</span>
-            ${a.primary ? '<span class="cart-utama-badge">Utama</span>' : ''}
-          </div>
-          <div class="text-[12px] font-bold text-[#111111]">${a.person}</div>
-          <div class="text-[11px] text-[#6B7280] mt-1 leading-relaxed">${a.full}</div>
-        </button>
-      `).join('');
-      box.querySelectorAll('[data-pick-addr]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          pendingAddrId = btn.dataset.pickAddr;
-          renderAddrList();
-        });
-      });
+    let selectedCourier = { logo: 'jnt', name: 'J&T Regular', price: 18000, eta: 'Estimasi tiba 1–3 hari' };
+    let pendingCourier = { ...selectedCourier };
+
+    function renderBuyerAddress() {
+      const coEl = document.getElementById('checkoutAddrDisplay');
+      const cartEl = document.getElementById('cartAddrLabel');
+      if (buyerAddress && buyerAddress.name && buyerAddress.full) {
+        const lbl = buyerAddress.label || 'Utama';
+        const locStr = [buyerAddress.city, buyerAddress.zip].filter(Boolean).join(', ');
+        if (coEl) {
+          coEl.innerHTML =
+            `<div class="flex items-center gap-2 mb-0.5"><span class="font-bold text-[#111111]">${lbl}</span><span class="cart-utama-badge">Utama</span></div>` +
+            `<div class="font-semibold text-[#111111]">${buyerAddress.name} • ${buyerAddress.phone}</div>` +
+            `<div class="mt-0.5 text-neutral-600">${buyerAddress.full}${locStr ? ', ' + locStr : ''}</div>`;
+        }
+        if (cartEl) {
+          cartEl.innerHTML = `Dikirim ke <strong class="font-bold text-[#111111]">${lbl} (${buyerAddress.city || buyerAddress.name})</strong>`;
+        }
+      } else {
+        if (coEl) {
+          coEl.innerHTML = `<div class="text-neutral-500 italic">Belum ada alamat. Klik <strong>Ubah Alamat</strong> untuk mengisi alamat pengiriman kamu.</div>`;
+        }
+        if (cartEl) {
+          cartEl.innerHTML = `Dikirim ke <strong class="font-bold text-[#111111]">Atur alamat</strong>`;
+        }
+      }
+    }
+
+    function openCoBackdrop() {
+      const bd = document.getElementById('coSheetBackdrop');
+      if (bd) bd.classList.remove('hidden');
+    }
+    function closeCoSheets() {
+      const bd = document.getElementById('coSheetBackdrop');
+      const as = document.getElementById('addrSheet');
+      const ss = document.getElementById('shippingSheet');
+      if (bd) bd.classList.add('hidden');
+      if (as) as.classList.add('hidden');
+      if (ss) ss.classList.add('hidden');
     }
 
     function renderShippingOptions() {
@@ -4823,7 +4866,7 @@
           <div class="text-[13px] font-extrabold text-[#111111]">${g.label}</div>
           ${g.items.map(it => {
             const active = pendingCourier.name === it.name;
-            return `<button type="button" data-pick-ship="${it.name}" class="w-full flex items-center justify-between gap-3 p-3 rounded-xl border transition text-left ${active ? 'border-[#FFD400] bg-[#FFFDF2]' : 'border-neutral-200 bg-white hover:bg-neutral-50'}">
+            return `<button type="button" data-pick-ship="${it.name}" class="w-full flex items-center justify-between gap-3 p-3 rounded-xl border-2 transition text-left ${active ? 'border-[#FFD400] bg-[#FFFDF2]' : 'border-neutral-200 bg-white hover:bg-neutral-50'}">
               <div class="flex items-center gap-3 min-w-0">
                 <div class="w-12 h-7 flex items-center justify-center shrink-0">
                   <img src="${COURIER_LOGOS[it.logo]}" alt="${it.name}" class="max-h-6 max-w-full object-contain" />
@@ -4833,8 +4876,8 @@
                   <div class="text-[11px] text-[#6B7280]">${it.eta}</div>
                 </div>
               </div>
-              <span class="w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center ${active ? 'border-[#FFD400]' : 'border-neutral-300'}">
-                ${active ? '<span class="w-2 h-2 rounded-full bg-[#FFD400]"></span>' : ''}
+              <span style="width:18px;height:18px;border-radius:9999px;border:2px solid ${active ? '#FFD400' : '#D1D5DB'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                ${active ? '<span style="width:9px;height:9px;border-radius:9999px;background:#FFD400;"></span>' : ''}
               </span>
             </button>`;
           }).join('')}
@@ -4845,49 +4888,93 @@
           const nm = btn.dataset.pickShip;
           for (const g of SHIPPING_GROUPS) {
             const found = g.items.find(x => x.name === nm);
-            if (found) { pendingCourier = found; break; }
+            if (found) { pendingCourier = { ...found }; break; }
           }
           renderShippingOptions();
         });
       });
     }
 
+    function applySelectedCourier() {
+      const sel = document.getElementById('shippingSelect');
+      if (sel) {
+        const opt = Array.from(sel.options).find(o => o.dataset.name === selectedCourier.name);
+        if (opt) sel.selectedIndex = opt.index;
+      }
+      const logoEl = document.getElementById('selectedCourierLogo');
+      const priceEl = document.getElementById('selectedCourierPrice');
+      const nameEl = document.getElementById('selectedCourierName');
+      const etaEl = document.getElementById('selectedCourierEta');
+      if (logoEl) logoEl.src = COURIER_LOGOS[selectedCourier.logo];
+      if (priceEl) priceEl.textContent = formatRp(selectedCourier.price);
+      if (nameEl) nameEl.textContent = selectedCourier.name;
+      if (etaEl) etaEl.textContent = selectedCourier.eta;
+      calcCheckoutTotals();
+    }
+
+    const coBd = document.getElementById('coSheetBackdrop');
+    if (coBd) coBd.addEventListener('click', closeCoSheets);
+
     document.getElementById('editAddrBtn').addEventListener('click', () => {
-      pendingAddrId = selectedAddrId;
-      renderAddrList();
+      document.getElementById('addrLabelInput').value = (buyerAddress && buyerAddress.label) || '';
+      document.getElementById('addrNameInput').value = (buyerAddress && buyerAddress.name) || '';
+      document.getElementById('addrPhoneInput').value = (buyerAddress && buyerAddress.phone) || '';
+      document.getElementById('addrFullInput').value = (buyerAddress && buyerAddress.full) || '';
+      document.getElementById('addrCityInput').value = (buyerAddress && buyerAddress.city) || '';
+      document.getElementById('addrZipInput').value = (buyerAddress && buyerAddress.zip) || '';
+      openCoBackdrop();
       document.getElementById('addrSheet').classList.remove('hidden');
     });
-    document.getElementById('closeAddrSheetBtn').addEventListener('click', () => document.getElementById('addrSheet').classList.add('hidden'));
-    document.getElementById('addNewAddrBtn').addEventListener('click', () => showToast('Form tambah alamat baru segera hadir'));
-    document.getElementById('saveAddrBtn').addEventListener('click', () => {
-      selectedAddrId = pendingAddrId;
-      const addr = DEMO_ADDRESSES.find(x => x.id === selectedAddrId);
-      const coCard = document.getElementById('editAddrBtn')?.closest('.bg-white');
-      if (addr && coCard) {
-        const detailEl = coCard.querySelector('.text-xs.text-neutral-600, .leading-relaxed');
-        if (detailEl) detailEl.innerHTML = `<div class="font-bold text-[#111111]">${addr.label} ${addr.primary ? '<span class="cart-utama-badge ml-1">Utama</span>' : ''}</div><div class="font-semibold text-[#111111] mt-0.5">${addr.person}</div><div class="mt-0.5">${addr.full}</div>`;
+    document.getElementById('closeAddrSheetBtn').addEventListener('click', closeCoSheets);
+    document.getElementById('clearAddrBtn').addEventListener('click', () => {
+      document.getElementById('addrForm').reset();
+    });
+    document.getElementById('addrForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const addr = {
+        label: document.getElementById('addrLabelInput').value.trim(),
+        name: document.getElementById('addrNameInput').value.trim(),
+        phone: document.getElementById('addrPhoneInput').value.trim(),
+        full: document.getElementById('addrFullInput').value.trim(),
+        city: document.getElementById('addrCityInput').value.trim(),
+        zip: document.getElementById('addrZipInput').value.trim(),
+      };
+      if (!addr.name || !addr.phone || !addr.full || !addr.city) {
+        return showToast('Mohon lengkapi kolom wajib (*)');
       }
-      document.getElementById('addrSheet').classList.add('hidden');
-      showToast('Alamat pengiriman diperbarui');
+      buyerAddress = addr;
+      try { localStorage.setItem(ADDR_STORAGE_KEY, JSON.stringify(addr)); } catch (err) {}
+      renderBuyerAddress();
+      closeCoSheets();
+      showToast('Alamat pengiriman disimpan');
     });
 
     document.getElementById('openShippingSheetBtn').addEventListener('click', () => {
+      pendingCourier = { ...selectedCourier };
       renderShippingOptions();
+      openCoBackdrop();
       document.getElementById('shippingSheet').classList.remove('hidden');
     });
-    document.getElementById('closeShippingSheetBtn').addEventListener('click', () => document.getElementById('shippingSheet').classList.add('hidden'));
+    document.getElementById('closeShippingSheetBtn').addEventListener('click', closeCoSheets);
     document.getElementById('confirmShippingBtn').addEventListener('click', () => {
-      selectedCourierName = pendingCourier.name;
-      const sel = document.getElementById('shippingSelect');
-      const opt = Array.from(sel.options).find(o => o.dataset.name === pendingCourier.name);
-      if (opt) sel.selectedIndex = opt.index;
-      document.getElementById('selectedCourierLogo').src = COURIER_LOGOS[pendingCourier.logo];
-      document.getElementById('selectedCourierPrice').textContent = formatRp(pendingCourier.price);
-      document.getElementById('selectedCourierName').textContent = pendingCourier.name;
-      document.getElementById('selectedCourierEta').textContent = pendingCourier.eta;
-      calcCheckoutTotals();
-      document.getElementById('shippingSheet').classList.add('hidden');
+      selectedCourier = { ...pendingCourier };
+      applySelectedCourier();
+      closeCoSheets();
+      showToast(`Pengiriman diubah ke ${selectedCourier.name}`);
     });
+
+    // Ensure totals always read live selectedCourier.price
+    const origCalcCheckoutTotals = calcCheckoutTotals;
+    calcCheckoutTotals = function () {
+      const sel = document.getElementById('shippingSelect');
+      if (sel && selectedCourier) {
+        const opt = Array.from(sel.options).find(o => o.dataset.name === selectedCourier.name);
+        if (opt) sel.selectedIndex = opt.index;
+      }
+      origCalcCheckoutTotals();
+    };
+
+    renderBuyerAddress();
 
     const closeQrisBtn = document.getElementById('closeQrisPageBtn');
     if (closeQrisBtn) closeQrisBtn.addEventListener('click', () => {
